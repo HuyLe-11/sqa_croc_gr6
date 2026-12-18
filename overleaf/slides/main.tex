@@ -1,0 +1,380 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage[vietnamese]{babel}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
+
+\usetheme{Madrid}
+\usecolortheme{default}
+
+\definecolor{uetNavy}{RGB}{18, 48, 88}
+\definecolor{uetBlue}{RGB}{32, 92, 158}
+\definecolor{uetTeal}{RGB}{16, 128, 122}
+\definecolor{uetLight}{RGB}{238, 244, 250}
+\definecolor{uetAmber}{RGB}{204, 118, 0}
+\definecolor{uetRed}{RGB}{178, 34, 34}
+
+\setbeamercolor{palette primary}{bg=uetNavy,fg=white}
+\setbeamercolor{palette secondary}{bg=uetBlue,fg=white}
+\setbeamercolor{palette tertiary}{bg=uetNavy,fg=white}
+\setbeamercolor{structure}{fg=uetNavy}
+\setbeamercolor{frametitle}{bg=uetNavy,fg=white}
+\setbeamercolor{block title}{bg=uetBlue,fg=white}
+\setbeamercolor{block body}{bg=uetLight,fg=black}
+\setbeamercolor{block title alerted}{bg=uetRed,fg=white}
+\setbeamercolor{block body alerted}{bg=red!6,fg=black}
+\setbeamercolor{block title example}{bg=uetTeal,fg=white}
+\setbeamercolor{block body example}{bg=teal!7,fg=black}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{enumerate items}[default]
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\title[Kiểm thử chức năng dự án \texttt{croc}]{Kiểm thử chức năng tự động cho dự án \texttt{croc}}
+\subtitle{Kiến trúc package, Hộp đen (ECT \& BVA), Hộp trắng (CFG \& C2) và 5 User Story chính}
+\author[Học phần SQA -- UET]{Học phần Đảm bảo chất lượng phần mềm}
+\institute[UET -- VNU]{Trường Đại học Công nghệ -- ĐHQGHN}
+\date{Tháng 12/2026}
+
+\begin{document}
+
+% ============================================================================
+% SLIDE 1: TITLE
+% ============================================================================
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+% ============================================================================
+% SLIDE 2: INTRO TO CROC & MODULES
+% ============================================================================
+\begin{frame}{1. Giới thiệu \texttt{croc} và kiến trúc các package}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.48\textwidth}
+    \begin{block}{Bài toán \texttt{croc} giải quyết}
+      \footnotesize
+      Truyền tệp và thư mục trực tiếp giữa hai máy tính đứng sau tường lửa/NAT thông qua mã trao đổi ngắn (\textit{codephrase}), không cần lưu trữ trung gian trên đám mây. Hai đầu cuối ghép phòng qua máy chủ \textit{relay} và mã hóa đầu cuối bằng \textbf{PAKE + AES-GCM / ChaCha20}.
+    \end{block}
+    \vspace{0.1cm}
+    \begin{exampleblock}{Phân tích phụ thuộc \& Chiến lược tích hợp}
+      \footnotesize
+      \begin{itemize}
+        \item \texttt{go list} trích xuất \textbf{37 package nội bộ}, tạo thành đồ thị \textbf{DAG 9 tầng (L0 $\to$ L8)}, không chu trình.
+        \item Có \textbf{18 package lá (L0)} không phụ thuộc nội bộ.
+        \item Chọn tích hợp \textbf{Bottom-Up} (L0 $\to$ L1 $\to$ L4 $\to$ L5 $\to$ L6 $\to$ L7--L8) để kiểm thử vững nền tảng trước khi ghép lên tầng cao.
+      \end{itemize}
+    \end{exampleblock}
+  \end{column}
+  \begin{column}{0.49\textwidth}
+    \begin{block}{5 nhóm package chính trong luồng truyền tệp}
+      \scriptsize
+      \begin{enumerate}
+        \item \textbf{Mã trao đổi \& Mật mã (L0):} \texttt{codephrase}, \texttt{pakekey}, \texttt{crypt}.
+        \item \textbf{Đường dẫn an toàn \& Nén (L0--L1):} \texttt{receivefs}, \texttt{compress}, \texttt{bundle}.
+        \item \textbf{Tiện ích \& Đóng gói bản tin (L1--L4):} \texttt{utils}, \texttt{models}, \texttt{comm}, \texttt{message}.
+        \item \textbf{Relay TCP \& Lõi truyền tệp (L5--L6):} \texttt{tcp}, \texttt{croc} (tích hợp 16 package dưới).
+        \item \textbf{Giao diện dòng lệnh (L7--L8):} \texttt{cli}, \texttt{main}.
+      \end{enumerate}
+    \end{block}
+    \vspace{0.1cm}
+    \begin{alertblock}{Phạm vi thực hiện}
+      \scriptsize
+      Chỉ kiểm thử chức năng (Unit, Integration, System E2E) bằng \texttt{go test} tự động, tách biệt hoàn toàn với bộ kiểm thử gốc của kho mã nguồn.
+    \end{alertblock}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================================
+% SLIDE 3: PYTHON-GENERATED DEPENDENCY GRAPH (FIGURE 1)
+% ============================================================================
+\begin{frame}{1. Đồ thị phụ thuộc các package cốt lõi (trích xuất từ \texttt{go list})}
+  \centering
+  \includegraphics[height=0.80\textheight]{figures/depgraph.pdf}
+\end{frame}
+
+% ============================================================================
+% SLIDE 4: BLACK-BOX ECT (PARTITIONING CRITERIA)
+% ============================================================================
+\begin{frame}{2. Kiểm thử hộp đen: Phân hoạch tương đương (ECT)}
+\vspace{-0.1cm}
+{\scriptsize \textbf{Nguyên tắc:} Đầu vào kiểu chuỗi, mảng byte, cờ logic hoặc cấu trúc không có biên số học nên áp dụng \textbf{ECT} với tiêu chí phân hoạch tường minh.}
+\vspace{0.12cm}
+
+\fontsize{6.3pt}{7.6pt}\selectfont
+\setlength{\tabcolsep}{3.8pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{L{2.35cm} L{4.6cm} Y L{3.0cm}}
+\toprule
+\textbf{Hàm entrypoint} & \textbf{Tiêu chí phân hoạch (ECT)} & \textbf{Đại diện lớp hợp lệ \& không hợp lệ} & \textbf{Expected Output (EO)} \\
+\midrule
+\texttt{codephrase.Parse} &
+\textbf{TC1:} Độ dài tối thiểu 6 byte.\newline
+\textbf{TC2:} Cấu trúc từ gạch nối \& tập ký tự (EFF \texttt{yo-yo}, 3 từ, 4 từ, legacy). &
+\texttt{""}, \texttt{"12345"} (lỗi); \texttt{"1234-a"}, \texttt{"yo-yo-acid-acorn"}, \texttt{"alpha-bravo-charlie"}, 4 từ, 5 từ, \texttt{"abc--def"} &
+\texttt{ErrCodeTooShort} khi $<6$ B; đúng \texttt{Format} \& SHA-256 \texttt{RoomName} \\
+\midrule
+\texttt{crypt.DecryptAEAD} &
+\textbf{TC1:} Mật khẩu \& cỡ khóa AES $\{16,24,32\}$ B.\newline
+\textbf{TC2:} Cấu trúc bản mã so với \texttt{Nonce+Tag} (28 B).\newline
+\textbf{TC3:} Toàn vẹn thẻ GCM \& khớp khóa. &
+Khóa 15/17/31/33 B vs 16/24/32 B; bản mã 27 B vs 28 B (rỗng); lật bit cuối hoặc dùng sai khóa &
+Từ chối khóa/bản mã sai cấu trúc và bản mã bị sửa; giải mã đúng khi khớp khóa \\
+\midrule
+\texttt{pakekey.Derive} &
+\textbf{TC1:} Trạng thái 4 trường bắt buộc.\newline
+\textbf{TC2:} Danh mục 3 \texttt{Purpose} hợp lệ.\newline
+\textbf{TC3:} Chiều dài \texttt{Salt} $=32$ B; \textbf{TC4:} \texttt{Confirm} 32 B. &
+Thiếu \texttt{sharedKey/Curve/Wire}; \texttt{Purpose="invalid"}; \texttt{Salt} 31/33 B vs 32 B; thẻ 31 B vs 32 B &
+Trả lỗi khi thiếu trường hoặc sai chuẩn; khi hợp lệ trả khóa 32 B và \texttt{ConfA} $\neq$ \texttt{ConfB} \\
+\midrule
+\texttt{receivefs.Normalize} &
+\textbf{TC1:} UTF-8 \& ký tự in được; \textbf{TC2:} Gốc + \texttt{allowRoot}.\newline
+\textbf{TC3:} Tương đối vs tuyệt đối/\texttt{..}; \textbf{TC4:} Quy tắc Windows.\newline
+\textbf{TC5:} Thư mục nhạy cảm \& va chạm manifest. &
+\texttt{"bad\textbackslash xff"}, \texttt{"./."}, \texttt{"/etc/passwd"}, \texttt{"a/../../x"}, \texttt{"CON"}, \texttt{"COM1"} vs \texttt{"COM0"}, \texttt{".ssh/k"}, \texttt{"SSH\textasciitilde1/k"}, \texttt{Report.txt}/\texttt{report.txt} &
+Chuẩn hóa NFC dùng \texttt{"/"}; chặn an toàn bằng \texttt{ErrUnsafePath}, \texttt{ErrSensitivePath}, \texttt{ErrPathCollision} \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+% ============================================================================
+% SLIDE 5: BLACK-BOX BVA (STRICTLY NUMERIC INPUTS)
+% ============================================================================
+\begin{frame}{2. Kiểm thử hộp đen: Phân tích giá trị biên (BVA cho tham số số)}
+\vspace{-0.1cm}
+{\scriptsize \textbf{Nguyên tắc:} \textbf{BVA chỉ áp dụng cho các tham số đầu vào kiểu số} có miền giá trị có thứ tự rõ ràng ($\text{min}-1, \text{min}, \text{min}+1, \text{nom}, \text{max}-1, \text{max}, \text{max}+1$).}
+\vspace{0.15cm}
+
+\fontsize{6.8pt}{8.2pt}\selectfont
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{L{3.55cm} L{2.25cm} L{3.45cm} Y}
+\toprule
+\textbf{Hàm \& Tham số số} & \textbf{Miền hợp lệ} & \textbf{Các điểm biên kiểm thử} & \textbf{Expected Output (EO)} \\
+\midrule
+\texttt{codephrase.RelayIndex}\newline \texttt{relayCount} (\texttt{int}) &
+$[1, +\infty)$ &
+$-1$, $0$ ($\text{min}-1$); $1$ ($\text{min}$); $5$ (điển hình) &
+Trả \texttt{ErrInvalidRelayCount} tại $\le 0$; trả \texttt{0} tại $1$ và chỉ số xác định trong $[0,4]$ tại $5$ \\
+\midrule
+\texttt{codephrase.GenerateForRelay}\newline \texttt{relayIndex} (\texttt{int}) khi \texttt{count=4} &
+$[0, 3]$ &
+$-1$ ($\text{min}-1$), $0$ ($\text{min}$), $1$ ($\text{min}+1$), $2$ ($\text{max}-1$), $3$ ($\text{max}$), $4$ ($\text{max}+1$) &
+Trả \texttt{ErrInvalidRelayIndex} tại $-1$ và $4$; sinh mã ánh xạ đúng \texttt{RelayIndex == i} với $i \in \{0,1,2,3\}$ \\
+\midrule
+\texttt{compress.DecompressTo}\newline \texttt{maxOutputSize} (\texttt{int64}) &
+$[0, +\infty)$\newline (ngưỡng thật $n=1152$) &
+$-1$ ($\text{min}-1$), $0$ ($\text{min}$);\newline $1151$ ($n-1$), $1152$ ($n$), $1153$ ($n+1$) &
+Lỗi giới hạn âm tại $-1$; \texttt{ErrDecompressedSizeExceeded} tại $0$ (với 1 B) và $1151$; giải nén đúng tại $1152, 1153$ \\
+\midrule
+\texttt{compress.CompressWithOption}\newline \texttt{level} (\texttt{int}) &
+$[-2, 9]$ (Deflate) &
+$-3$ ($\text{min}-1$), $-2$ ($\text{min}$), $-1$ ($\text{min}+1$), $0, 5$ (nom), $8$ ($\text{max}-1$), $9$ ($\text{max}$), $10$ ($\text{max}+1$) &
+Nén/giải nén khớp trong $[-2, 9]$; trả bộ đệm rỗng và ghi lỗi mức nén tại $-3$ và $10$ \\
+\midrule
+\texttt{tcp.WithMaxRoomsOpen}\newline \texttt{maxRoomsOpen} (\texttt{int}) &
+$[1, +\infty)$ &
+$-1$, $0$ ($\text{min}-1$); $1$ ($\text{min}$) &
+Từ chối cấu hình $\le 0$; tại $1$, mở phòng thứ 2 đẩy phòng cũ nhất (\textit{LRU eviction}) \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+% ============================================================================
+% SLIDE 6: WHITE-BOX CFG (2 CORE FUNCTIONS)
+% ============================================================================
+\begin{frame}{3. Kiểm thử hộp trắng: Đồ thị dòng điều khiển (CFG)}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.48\textwidth}
+    \centering
+    {\scriptsize\textbf{(a) \texttt{codephrase.Parse} -- 4 nút quyết định (9/9 khối = 100\%)}}
+    \vspace{0.08cm}
+
+    % Đổi sang figures/cfg_parse_with_code.pdf nếu muốn hiện kèm mã nguồn
+    \includegraphics[height=0.73\textheight]{figures/cfg_parse_only.pdf}
+  \end{column}
+  \begin{column}{0.50\textwidth}
+    \centering
+    {\scriptsize\textbf{(b) \texttt{receivefs.Normalize} -- 23/23 khối CFG = 100\%}}
+    \vspace{0.08cm}
+
+    % Đổi sang figures/cfg_normalize_with_code.pdf nếu muốn hiện kèm mã nguồn
+    \includegraphics[height=0.73\textheight]{figures/cfg_normalize_only.pdf}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================================
+% SLIDE 7: BRANCH COVERAGE REPORT (5 SHARED FUNCTIONS)
+% ============================================================================
+\begin{frame}{3. Báo cáo độ phủ nhánh (Branch Coverage -- C2) của 5 hàm lõi}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.56\textwidth}
+    \centering
+    \begin{tikzpicture}[scale=0.77, transform shape]
+      \draw[thick, gray!70] (0,0) -- (7.4,0);
+      \foreach \x/\lbl in {0/0\%, 1.8/25\%, 3.6/50\%, 5.4/75\%, 7.2/100\%} {
+        \draw[gray!50] (\x,0) -- (\x,-0.1) node[below, font=\tiny]{\lbl};
+        \draw[dashed, gray!20] (\x,0) -- (\x,5.2);
+      }
+
+      \foreach \name/\y/\raw/\feas in {
+        {codephrase.Parse}/4.35/100.0/100.0,
+        {crypt.DecryptAEAD}/3.45/100.0/100.0,
+        {receivefs.Normalize}/2.55/100.0/100.0,
+        {compress.DecompressTo+dec}/1.65/94.7/100.0,
+        {pakekey.Derive}/0.75/87.5/100.0
+      } {
+        \node[left, font=\tiny\ttfamily] at (-0.08, \y+0.26) {\name};
+        \fill[uetTeal!70] (0, \y+0.28) rectangle (\feas*0.072, \y+0.52);
+        \node[right, font=\tiny, uetTeal] at (\feas*0.072+0.04, \y+0.40) {\feas\%};
+        \fill[uetBlue!85] (0, \y) rectangle (\raw*0.072, \y+0.24);
+        \node[right, font=\tiny, uetNavy] at (\raw*0.072+0.04, \y+0.12) {\raw\%};
+      }
+
+      \fill[uetBlue!85] (0.2, 5.45) rectangle (0.6, 5.68);
+      \node[right, font=\scriptsize] at (0.65, 5.56) {C2 đo thô (\texttt{-covermode=count})};
+      \fill[uetTeal!70] (4.3, 5.45) rectangle (4.7, 5.68);
+      \node[right, font=\scriptsize] at (4.75, 5.56) {C2 khả thi (Feasible)};
+    \end{tikzpicture}
+  \end{column}
+  \begin{column}{0.42\textwidth}
+    \begin{block}{Giải thích các nhánh phòng thủ chưa chạy}
+      \scriptsize
+      Cả 5 hàm đều đạt \textbf{100\% trên các nhánh khả thi}:
+      \begin{itemize}
+        \item \texttt{codephrase.Parse}: \textbf{9/9 khối (100\%)}.
+        \item \texttt{crypt.DecryptAEAD}: \textbf{3/3 khối (100\%)}.
+        \item \texttt{receivefs.Normalize}: \textbf{23/23 khối (100\%)}.
+        \item \texttt{pakekey.Derive}: \textbf{14/16 khối} -- 2 nhánh lỗi HKDF-SHA256 bất khả thi dưới trần 8160 B.
+        \item \texttt{compress.DecompressTo}: \textbf{5/5 khối (100\%)}; gộp \texttt{decompress} là \textbf{18/19} (chỉ còn 1 nhánh lỗi \texttt{Reset} trên RAM).
+      \end{itemize}
+    \end{block}
+    \vspace{0.08cm}
+    \begin{alertblock}{Phát hiện ở mức module}
+      \scriptsize
+      Hàm nội bộ \texttt{hasWindowsVolume} (\texttt{receivefs}) có nhánh dead code kiểm tra tiền tố \texttt{"//"} bị che bởi kiểm tra \texttt{"/"} ở hàm gọi.
+    \end{alertblock}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================================
+% SLIDE 8: 5 CORE USER STORIES
+% ============================================================================
+\begin{frame}{4. Năm User Story chính theo bối cảnh sử dụng thực tế}
+\fontsize{6.6pt}{7.9pt}\selectfont
+\setlength{\tabcolsep}{3.8pt}
+\renewcommand{\arraystretch}{1.13}
+\begin{tabularx}{\textwidth}{L{0.85cm} L{2.75cm} L{3.95cm} Y L{2.2cm}}
+\toprule
+\textbf{US} & \textbf{Bối cảnh chính} & \textbf{Tình huống chính (Main)} & \textbf{Tình huống phụ / Ngoại lệ (Alt/Exc)} & \textbf{Mã Test Case} \\
+\midrule
+\textbf{US-1} & Gửi và nhận một tệp tin đơn lẻ & Ghép phòng qua relay, PAKE P-384, truyền tệp nhị phân (128 KiB+37 B và $\sim 72$ KB), khớp SHA-256 & Bản tin \texttt{message} chưa mã hóa (\texttt{TypePAKE}) và đã mã hóa AES-GCM qua \texttt{tcp} Relay & \texttt{TC-INT-MSG-01..02}\newline\texttt{TC-INT-TCP-01}\newline\texttt{TC-INT-CR-01}, \texttt{SYS-01} \\
+\midrule
+\textbf{US-2} & \textbf{Truyền tiếp tệp gián đoạn (Resume)} & Tệp 256 KiB mới tải 50\% (nửa sau toàn byte \texttt{0}): máy nhận chỉ yêu cầu 4 chunk thiếu \texttt{[32768, 131072, 4]}, hoàn tất khớp SHA-256 & Người nhận từ chối tại dấu nhắc \texttt{Resume (50.0\%)?}: bỏ qua tệp, giữ nguyên tệp dở trên đĩa & \texttt{TC-INT-CR-06}\newline\texttt{TC-INT-CR-07}\newline\texttt{TC-SYS-07} \\
+\midrule
+\textbf{US-3} & Gửi và nhận thư mục nhiều cấp & Truyền cây thư mục gồm tệp lồng sâu, tệp rỗng 0 B và thư mục con rỗng; xuất ra \texttt{--out} & Tách riêng danh sách thư mục rỗng trong \texttt{GetFilesInfo} và tái tạo đầy đủ bên máy nhận & \texttt{TC-INT-CR-02}\newline\texttt{TC-SYS-02} \\
+\midrule
+\textbf{US-4} & Gửi văn bản nhanh \& ghi đè tệp & Gửi chuỗi bằng cờ \texttt{--text} và đọc kết quả trực tiếp trên \texttt{stdout}; kiểm tra \texttt{--version} & Tệp đích đã tồn tại (\texttt{v1}): bật \texttt{--overwrite} để thay thế trọn vẹn bằng phiên bản mới (\texttt{v2}) & \texttt{TC-SYS-03}\newline\texttt{TC-SYS-04}\newline\texttt{TC-SYS-06} \\
+\midrule
+\textbf{US-5} & Bảo mật \& xử lý ngoại lệ phiên truyền & \textit{(Tập trung các luồng bảo vệ hệ thống)} & Tệp không tồn tại; mã $<6$ ký tự; chặn mã trên \texttt{argv} UNIX (\texttt{CROC\_SECRET}); sai mật khẩu relay; đầy phòng \texttt{WithMaxRoomsOpen}; timeout \texttt{context}; chặn \texttt{../../outside} \& bundle $>16$ KiB & \texttt{TC-INT-MSG-03}\newline\texttt{TC-INT-TCP-02..03}\newline\texttt{TC-INT-CR-03..05}\newline\texttt{TC-SYS-05} \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+% ============================================================================
+% SLIDE 9: INTEGRATION (BOTTOM-UP) & RESUME HIGHLIGHT
+% ============================================================================
+\begin{frame}{4. Tích hợp Bottom-Up (L4 $\to$ L6) và Kiểm thử hệ thống CLI}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.48\textwidth}
+    \begin{block}{Luồng tích hợp từ dưới lên}
+      \scriptsize
+      \begin{itemize}
+        \item \textbf{L4 (\texttt{message}):} Ghép \texttt{comm + compress + crypt + bundle} qua \texttt{net.Pipe}. Phủ 97.1\% C2 (100\% khả thi); kiểm chứng chặn bản tin bundle $>16$ KiB ở cả \texttt{Encode} và \texttt{Decode}.
+        \item \textbf{L5 (\texttt{tcp} Relay):} Chạy máy chủ relay thật trên \texttt{127.0.0.1}, kiểm chứng ghép phòng, từ chối sai mật khẩu và đẩy phòng cũ nhất khi \texttt{WithMaxRoomsOpen(1)}.
+        \item \textbf{L6 (\texttt{croc}):} Ghép đủ 16 package cho gửi/nhận tệp nhị phân, thư mục có tệp/thư mục rỗng, Resume, timeout và chặn manifest leo cấp.
+      \end{itemize}
+    \end{block}
+  \end{column}
+  \begin{column}{0.49\textwidth}
+    \begin{exampleblock}{Cơ chế Resume được kiểm chứng thực nghiệm (US-2)}
+      \scriptsize
+      \texttt{croc} cấp phát sẵn tệp đích 256 KiB (8 chunk $\times$ 32 KiB). Khi giả lập mất mạng ở mốc 50\% (128 KiB sau bằng \texttt{0}):
+      \begin{itemize}
+        \item Hàm \texttt{utils.MissingChunksFile} phát hiện đúng 4 chunk cuối bị thiếu.
+        \item Kiểm chứng trực tiếp \texttt{CurrentFileChunkRanges} $= \texttt{[32768, 131072, 4]}$ (chỉ kéo nửa sau, không gửi lại nửa đầu).
+        \item Ở mức CLI E2E, chạy trực tiếp tiến trình \texttt{croc relay}, \texttt{croc send} và \texttt{croc} nhận: tệp hoàn chỉnh trùng khớp mã băm \textbf{SHA-256}.
+      \end{itemize}
+    \end{exampleblock}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================================
+% SLIDE 10: FULL EXPERIMENTAL RESULTS & REAL FINDINGS
+% ============================================================================
+\begin{frame}{Kết quả thực nghiệm toàn hệ thống (94/94 PASS -- 8.21 giây)}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.61\textwidth}
+    \fontsize{6.7pt}{8.0pt}\selectfont
+    \setlength{\tabcolsep}{3.5pt}
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{llccrcc}
+      \toprule
+      \textbf{Mức} & \textbf{Package / Thành phần} & \textbf{TC} & \textbf{Đạt} & \textbf{Time} & \textbf{C1} & \textbf{C2} \\
+      \midrule
+      Unit (L0) & \texttt{codephrase} & 16 & 16 & 0.65s & 95.0\% & 93.3\% \\
+      Unit (L0) & \texttt{crypt}      & 7  & 7  & 0.54s & 93.8\% & 91.1\% \\
+      Unit (L0) & \texttt{pakekey}    & 12 & 12 & 0.46s & 96.2\% & 93.5\% \\
+      Unit (L0) & \texttt{receivefs} (đường dẫn) & 33 & 33 & 0.45s & 99.1\% & 99.0\% \\
+      Unit (L1) & \texttt{compress}   & 6  & 6  & 0.47s & 88.9\% & 86.8\% \\
+      Int. (L4) & \texttt{message}    & 3  & 3  & 0.56s & 97.8\% & 97.1\% \\
+      Int. (L5) & \texttt{tcp}        & 3  & 3  & 0.54s & 50.6\% & 43.2\% \\
+      Int. (L6) & \texttt{croc}       & 7  & 7  & 1.37s & 39.5\% & 36.3\% \\
+      Sys. (L7/8)& Tiến trình CLI \texttt{croc} & 7 & 7 & 3.17s & \textit{E2E} & \textit{E2E} \\
+      \midrule
+      \textbf{Tổng} & \textbf{9 nhóm kiểm thử} & \textbf{94} & \textbf{94} & \textbf{8.21s} & \multicolumn{2}{c}{\textcolor{uetTeal}{\textbf{100\% PASS}}} \\
+      \bottomrule
+    \end{tabular}
+  \end{column}
+  \begin{column}{0.37\textwidth}
+    \begin{alertblock}{Phát hiện từ quá trình chạy thật}
+      \scriptsize
+      \begin{itemize}
+        \item \textbf{Chính sách UNIX:} \texttt{croc v11} chặn truyền mã trên \texttt{argv} (tránh lộ qua \texttt{ps}), yêu cầu dùng \texttt{CROC\_SECRET}.
+        \item \textbf{Relay LRU eviction:} \texttt{WithMaxRoomsOpen(1)} gửi keepalive rồi đóng phòng chờ cũ nhất thay vì từ chối client mới.
+        \item \textbf{Resume:} Dữ liệu mẫu nửa đầu phải chứa byte khác \texttt{0} để \texttt{MissingChunksFile} nhận diện đúng vùng thiếu.
+        \item \textbf{Dead code:} Nhánh \texttt{"//"} trong \texttt{hasWindowsVolume} bị che hoàn toàn bởi nhánh \texttt{"/"} phía trước.
+      \end{itemize}
+    \end{alertblock}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================================
+% SLIDE 11: THANK YOU
+% ============================================================================
+\begin{frame}[plain]
+  \centering
+  \vspace{2.3cm}
+  {\Huge\bfseries\textcolor{uetNavy}{Cảm ơn thầy/cô và các bạn đã lắng nghe!}}
+  \vspace{0.6cm}
+
+  {\large\textcolor{uetBlue}{Hỏi \& Đáp (Q\&A)}}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,24 @@
+\babel@toc {vietnamese}{}\relax 
+\contentsline {section}{\numberline {1}Giới thiệu \texttt {croc} và kiến trúc các module, package}{2}{section.1}%
+\contentsline {subsection}{\numberline {1.1}Tổng quan về dự án}{2}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}Các module, package chính và quan hệ phụ thuộc}{2}{subsection.1.2}%
+\contentsline {section}{\numberline {2}Kiểm thử hộp đen các hàm entrypoint (ECT và BVA)}{2}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Package \texttt {codephrase}: \texttt {Parse} (ECT) và \texttt {GenerateForRelay}, \texttt {RelayIndex} (BVA)}{3}{subsection.2.1}%
+\contentsline {paragraph}{Phân hoạch tương đương (ECT) cho \texttt {codephrase.Parse(secret string)}:}{3}{section*.2}%
+\contentsline {paragraph}{Phân tích giá trị biên (BVA) trên tham số số của \texttt {GenerateForRelay} và \texttt {RelayIndex}:}{3}{section*.3}%
+\contentsline {subsection}{\numberline {2.2}Hàm \texttt {crypt.DecryptAEAD} và nhóm hàm mật mã (ECT)}{4}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}Hàm \texttt {pakekey.Derive} và \texttt {pakekey.Confirm} (ECT)}{4}{subsection.2.3}%
+\contentsline {subsection}{\numberline {2.4}Hàm \texttt {receivefs.Normalize} và nhóm kiểm tra manifest/symlink (ECT)}{5}{subsection.2.4}%
+\contentsline {subsection}{\numberline {2.5}Hàm \texttt {compress.DecompressTo} và \texttt {compress.CompressWithOption} (BVA trên tham số số + ECT)}{6}{subsection.2.5}%
+\contentsline {section}{\numberline {3}Kiểm thử hộp trắng theo CFG và độ phủ nhánh (Branch Coverage)}{7}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Đồ thị luồng điều khiển (CFG) của hai hàm tiêu biểu}{8}{subsection.3.1}%
+\contentsline {paragraph}{CFG của \texttt {codephrase.Parse}:}{8}{section*.4}%
+\contentsline {paragraph}{CFG của \texttt {receivefs.Normalize}:}{8}{section*.5}%
+\contentsline {subsection}{\numberline {3.2}Báo cáo độ phủ nhánh (Branch Coverage) thực nghiệm}{9}{subsection.3.2}%
+\contentsline {section}{\numberline {4}Năm User Story chính, Kiểm thử tích hợp và Kiểm thử hệ thống}{10}{section.4}%
+\contentsline {subsection}{\numberline {4.1}US-1: Gửi và nhận một tệp tin đơn lẻ}{10}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}US-2: Truyền tiếp tệp tin bị gián đoạn (Resume)}{10}{subsection.4.2}%
+\contentsline {subsection}{\numberline {4.3}US-3: Gửi và nhận thư mục nhiều cấp}{10}{subsection.4.3}%
+\contentsline {subsection}{\numberline {4.4}US-4: Gửi văn bản nhanh và kiểm soát ghi đè tệp}{10}{subsection.4.4}%
+\contentsline {subsection}{\numberline {4.5}US-5: Xử lý ngoại lệ và bảo mật phiên truyền}{11}{subsection.4.5}%
+\contentsline {subsection}{\numberline {4.6}Tổng hợp kết quả thực nghiệm toàn bộ hệ thống}{11}{subsection.4.6}%

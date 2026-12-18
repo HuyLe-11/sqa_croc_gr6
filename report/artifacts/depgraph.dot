@@ -1,0 +1,156 @@
+digraph croc_dependencies {
+  rankdir=BT;
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10];
+  edge [color="#555555", arrowsize=0.7];
+  // Level 0
+  { rank=same;
+    "internal/cli" [label="internal/cli\n(L0)", fillcolor="#e8f5e9"];
+    "internal/sshclient" [label="internal/sshclient\n(L0)", fillcolor="#e8f5e9"];
+    "internal/tailcat" [label="internal/tailcat\n(L0)", fillcolor="#e8f5e9"];
+    "internal/update" [label="internal/update\n(L0)", fillcolor="#e8f5e9"];
+    "src/bundle" [label="src/bundle\n(L0)", fillcolor="#e8f5e9"];
+    "src/codephrase" [label="src/codephrase\n(L0)", fillcolor="#e8f5e9"];
+    "src/crypt" [label="src/crypt\n(L0)", fillcolor="#e8f5e9"];
+    "src/diskusage" [label="src/diskusage\n(L0)", fillcolor="#e8f5e9"];
+    "src/install" [label="src/install\n(L0)", fillcolor="#e8f5e9"];
+    "src/logger" [label="src/logger\n(L0)", fillcolor="#e8f5e9"];
+    "src/mnemonicode" [label="src/mnemonicode\n(L0)", fillcolor="#e8f5e9"];
+    "src/pakekey" [label="src/pakekey\n(L0)", fillcolor="#e8f5e9"];
+    "src/receivefs" [label="src/receivefs\n(L0)", fillcolor="#e8f5e9"];
+    "src/redact" [label="src/redact\n(L0)", fillcolor="#e8f5e9"];
+    "src/sas" [label="src/sas\n(L0)", fillcolor="#e8f5e9"];
+    "src/termui" [label="src/termui\n(L0)", fillcolor="#e8f5e9"];
+    "src/version" [label="src/version\n(L0)", fillcolor="#e8f5e9"];
+    "src/webassets" [label="src/webassets\n(L0)", fillcolor="#e8f5e9"];
+  }
+  // Level 1
+  { rank=same;
+    "cmd/croc-update" [label="cmd/croc-update\n(L1)", fillcolor="#e3f2fd"];
+    "src/compress" [label="src/compress\n(L1)", fillcolor="#e3f2fd"];
+    "src/publicrelay" [label="src/publicrelay\n(L1)", fillcolor="#e3f2fd"];
+    "src/storecrypto" [label="src/storecrypto\n(L1)", fillcolor="#e3f2fd"];
+    "src/tailcattransport" [label="src/tailcattransport\n(L1)", fillcolor="#e3f2fd"];
+    "src/utils" [label="src/utils\n(L1)", fillcolor="#e3f2fd"];
+  }
+  // Level 2
+  { rank=same;
+    "src/models" [label="src/models\n(L2)", fillcolor="#fff3e0"];
+    "src/store" [label="src/store\n(L2)", fillcolor="#fff3e0"];
+  }
+  // Level 3
+  { rank=same;
+    "src/comm" [label="src/comm\n(L3)", fillcolor="#f3e5f5"];
+    "src/webrelay" [label="src/webrelay\n(L3)", fillcolor="#f3e5f5"];
+  }
+  // Level 4
+  { rank=same;
+    "src/message" [label="src/message\n(L4)", fillcolor="#ffebee"];
+    "src/storeclient" [label="src/storeclient\n(L4)", fillcolor="#ffebee"];
+    "src/webcli" [label="src/webcli\n(L4)", fillcolor="#ffebee"];
+  }
+  // Level 5
+  { rank=same;
+    "cmd/croc-web" [label="cmd/croc-web\n(L5)", fillcolor="#fce4ec"];
+    "src/tcp" [label="src/tcp\n(L5)", fillcolor="#fce4ec"];
+  }
+  // Level 6
+  { rank=same;
+    "src/croc" [label="src/croc\n(L6)", fillcolor="#eeeeee"];
+    "src/sshshare" [label="src/sshshare\n(L6)", fillcolor="#eeeeee"];
+  }
+  // Level 7
+  { rank=same;
+    "src/cli" [label="src/cli\n(L7)", fillcolor="#eeeeee"];
+  }
+  // Level 8
+  { rank=same;
+    "root" [label="root\n(L8)", fillcolor="#eeeeee"];
+  }
+  "cmd/croc-update" -> "internal/update";
+  "cmd/croc-update" -> "src/version";
+  "cmd/croc-web" -> "src/webcli";
+  "root" -> "src/cli";
+  "root" -> "src/utils";
+  "src/cli" -> "internal/cli";
+  "src/cli" -> "internal/update";
+  "src/cli" -> "src/codephrase";
+  "src/cli" -> "src/comm";
+  "src/cli" -> "src/croc";
+  "src/cli" -> "src/logger";
+  "src/cli" -> "src/models";
+  "src/cli" -> "src/pakekey";
+  "src/cli" -> "src/publicrelay";
+  "src/cli" -> "src/sshshare";
+  "src/cli" -> "src/store";
+  "src/cli" -> "src/storeclient";
+  "src/cli" -> "src/storecrypto";
+  "src/cli" -> "src/tcp";
+  "src/cli" -> "src/termui";
+  "src/cli" -> "src/utils";
+  "src/cli" -> "src/version";
+  "src/comm" -> "src/logger";
+  "src/comm" -> "src/models";
+  "src/comm" -> "src/utils";
+  "src/compress" -> "src/logger";
+  "src/croc" -> "src/bundle";
+  "src/croc" -> "src/codephrase";
+  "src/croc" -> "src/comm";
+  "src/croc" -> "src/compress";
+  "src/croc" -> "src/crypt";
+  "src/croc" -> "src/logger";
+  "src/croc" -> "src/message";
+  "src/croc" -> "src/models";
+  "src/croc" -> "src/pakekey";
+  "src/croc" -> "src/receivefs";
+  "src/croc" -> "src/redact";
+  "src/croc" -> "src/sas";
+  "src/croc" -> "src/tailcattransport";
+  "src/croc" -> "src/tcp";
+  "src/croc" -> "src/termui";
+  "src/croc" -> "src/utils";
+  "src/message" -> "src/bundle";
+  "src/message" -> "src/comm";
+  "src/message" -> "src/compress";
+  "src/message" -> "src/crypt";
+  "src/message" -> "src/logger";
+  "src/models" -> "src/logger";
+  "src/models" -> "src/utils";
+  "src/publicrelay" -> "src/logger";
+  "src/sshshare" -> "internal/sshclient";
+  "src/sshshare" -> "internal/tailcat";
+  "src/sshshare" -> "src/codephrase";
+  "src/sshshare" -> "src/comm";
+  "src/sshshare" -> "src/message";
+  "src/sshshare" -> "src/pakekey";
+  "src/sshshare" -> "src/publicrelay";
+  "src/sshshare" -> "src/tcp";
+  "src/store" -> "src/diskusage";
+  "src/store" -> "src/logger";
+  "src/store" -> "src/storecrypto";
+  "src/storeclient" -> "src/comm";
+  "src/storeclient" -> "src/receivefs";
+  "src/storeclient" -> "src/storecrypto";
+  "src/storecrypto" -> "src/receivefs";
+  "src/tailcattransport" -> "internal/tailcat";
+  "src/tcp" -> "src/comm";
+  "src/tcp" -> "src/crypt";
+  "src/tcp" -> "src/logger";
+  "src/tcp" -> "src/message";
+  "src/tcp" -> "src/redact";
+  "src/utils" -> "src/codephrase";
+  "src/utils" -> "src/logger";
+  "src/utils" -> "src/receivefs";
+  "src/utils" -> "src/termui";
+  "src/webcli" -> "internal/cli";
+  "src/webcli" -> "src/logger";
+  "src/webcli" -> "src/models";
+  "src/webcli" -> "src/publicrelay";
+  "src/webcli" -> "src/store";
+  "src/webcli" -> "src/version";
+  "src/webcli" -> "src/webassets";
+  "src/webcli" -> "src/webrelay";
+  "src/webrelay" -> "src/logger";
+  "src/webrelay" -> "src/publicrelay";
+  "src/webrelay" -> "src/store";
+  "src/webrelay" -> "src/version";
+}

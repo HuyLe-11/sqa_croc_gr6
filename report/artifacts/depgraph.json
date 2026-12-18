@@ -1,0 +1,407 @@
+{
+  "module": "github.com/schollz/croc/v11",
+  "packages": {
+    "cmd/croc-update": {
+      "level": 1,
+      "fan_in": 0,
+      "fan_out": 2,
+      "go_files": 1,
+      "test_files": 1,
+      "imports": [
+        "internal/update",
+        "src/version"
+      ]
+    },
+    "cmd/croc-web": {
+      "level": 5,
+      "fan_in": 0,
+      "fan_out": 1,
+      "go_files": 1,
+      "test_files": 0,
+      "imports": [
+        "src/webcli"
+      ]
+    },
+    "internal/cli": {
+      "level": 0,
+      "fan_in": 2,
+      "fan_out": 0,
+      "go_files": 19,
+      "test_files": 1,
+      "imports": []
+    },
+    "internal/sshclient": {
+      "level": 0,
+      "fan_in": 1,
+      "fan_out": 0,
+      "go_files": 1,
+      "test_files": 1,
+      "imports": []
+    },
+    "internal/tailcat": {
+      "level": 0,
+      "fan_in": 2,
+      "fan_out": 0,
+      "go_files": 6,
+      "test_files": 4,
+      "imports": []
+    },
+    "internal/update": {
+      "level": 0,
+      "fan_in": 2,
+      "fan_out": 0,
+      "go_files": 5,
+      "test_files": 3,
+      "imports": []
+    },
+    "root": {
+      "level": 8,
+      "fan_in": 0,
+      "fan_out": 2,
+      "go_files": 1,
+      "test_files": 3,
+      "imports": [
+        "src/cli",
+        "src/utils"
+      ]
+    },
+    "src/bundle": {
+      "level": 0,
+      "fan_in": 2,
+      "fan_out": 0,
+      "go_files": 1,
+      "test_files": 1,
+      "imports": []
+    },
+    "src/cli": {
+      "level": 7,
+      "fan_in": 1,
+      "fan_out": 17,
+      "go_files": 7,
+      "test_files": 7,
+      "imports": [
+        "internal/cli",
+        "internal/update",
+        "src/codephrase",
+        "src/comm",
+        "src/croc",
+        "src/logger",
+        "src/models",
+        "src/pakekey",
+        "src/publicrelay",
+        "src/sshshare",
+        "src/store",
+        "src/storeclient",
+        "src/storecrypto",
+        "src/tcp",
+        "src/termui",
+        "src/utils",
+        "src/version"
+      ]
+    },
+    "src/codephrase": {
+      "level": 0,
+      "fan_in": 4,
+      "fan_out": 0,
+      "go_files": 1,
+      "test_files": 2,
+      "imports": []
+    },
+    "src/comm": {
+      "level": 3,
+      "fan_in": 6,
+      "fan_out": 3,
+      "go_files": 1,
+      "test_files": 1,
+      "imports": [
+        "src/logger",
+        "src/models",
+        "src/utils"
+      ]
+    },
+    "src/compress": {
+      "level": 1,
+      "fan_in": 2,
+      "fan_out": 1,
+      "go_files": 1,
+      "test_files": 2,
+      "imports": [
+        "src/logger"
+      ]
+    },
+    "src/croc": {
+      "level": 6,
+      "fan_in": 1,
+      "fan_out": 16,
+      "go_files": 22,
+      "test_files": 34,
+      "imports": [
+        "src/bundle",
+        "src/codephrase",
+        "src/comm",
+        "src/compress",
+        "src/crypt",
+        "src/logger",
+        "src/message",
+        "src/models",
+        "src/pakekey",
+        "src/receivefs",
+        "src/redact",
+        "src/sas",
+        "src/tailcattransport",
+        "src/tcp",
+        "src/termui",
+        "src/utils"
+      ]
+    },
+    "src/crypt": {
+      "level": 0,
+      "fan_in": 3,
+      "fan_out": 0,
+      "go_files": 1,
+      "test_files": 2,
+      "imports": []
+    },
+    "src/diskusage": {
+      "level": 0,
+      "fan_in": 1,
+      "fan_out": 0,
+      "go_files": 2,
+      "test_files": 1,
+      "imports": []
+    },
+    "src/install": {
+      "level": 0,
+      "fan_in": 0,
+      "fan_out": 0,
+      "go_files": 1,
+      "test_files": 2,
+      "imports": []
+    },
+    "src/logger": {
+      "level": 0,
+      "fan_in": 12,
+      "fan_out": 0,
+      "go_files": 1,
+      "test_files": 1,
+      "imports": []
+    },
+    "src/message": {
+      "level": 4,
+      "fan_in": 3,
+      "fan_out": 5,
+      "go_files": 1,
+      "test_files": 2,
+      "imports": [
+        "src/bundle",
+        "src/comm",
+        "src/compress",
+        "src/crypt",
+        "src/logger"
+      ]
+    },
+    "src/mnemonicode": {
+      "level": 0,
+      "fan_in": 0,
+      "fan_out": 0,
+      "go_files": 2,
+      "test_files": 1,
+      "imports": []
+    },
+    "src/models": {
+      "level": 2,
+      "fan_in": 4,
+      "fan_out": 2,
+      "go_files": 1,
+      "test_files": 1,
+      "imports": [
+        "src/logger",
+        "src/utils"
+      ]
+    },
+    "src/pakekey": {
+      "level": 0,
+      "fan_in": 3,
+      "fan_out": 0,
+      "go_files": 1,
+      "test_files": 2,
+      "imports": []
+    },
+    "src/publicrelay": {
+      "level": 1,
+      "fan_in": 4,
+      "fan_out": 1,
+      "go_files": 2,
+      "test_files": 2,
+      "imports": [
+        "src/logger"
+      ]
+    },
+    "src/receivefs": {
+      "level": 0,
+      "fan_in": 4,
+      "fan_out": 0,
+      "go_files": 4,
+      "test_files": 6,
+      "imports": []
+    },
+    "src/redact": {
+      "level": 0,
+      "fan_in": 2,
+      "fan_out": 0,
+      "go_files": 1,
+      "test_files": 1,
+      "imports": []
+    },
+    "src/sas": {
+      "level": 0,
+      "fan_in": 1,
+      "fan_out": 0,
+      "go_files": 1,
+      "test_files": 1,
+      "imports": []
+    },
+    "src/sshshare": {
+      "level": 6,
+      "fan_in": 1,
+      "fan_out": 8,
+      "go_files": 11,
+      "test_files": 8,
+      "imports": [
+        "internal/sshclient",
+        "internal/tailcat",
+        "src/codephrase",
+        "src/comm",
+        "src/message",
+        "src/pakekey",
+        "src/publicrelay",
+        "src/tcp"
+      ]
+    },
+    "src/store": {
+      "level": 2,
+      "fan_in": 3,
+      "fan_out": 3,
+      "go_files": 3,
+      "test_files": 3,
+      "imports": [
+        "src/diskusage",
+        "src/logger",
+        "src/storecrypto"
+      ]
+    },
+    "src/storeclient": {
+      "level": 4,
+      "fan_in": 1,
+      "fan_out": 3,
+      "go_files": 1,
+      "test_files": 2,
+      "imports": [
+        "src/comm",
+        "src/receivefs",
+        "src/storecrypto"
+      ]
+    },
+    "src/storecrypto": {
+      "level": 1,
+      "fan_in": 3,
+      "fan_out": 1,
+      "go_files": 1,
+      "test_files": 2,
+      "imports": [
+        "src/receivefs"
+      ]
+    },
+    "src/tailcattransport": {
+      "level": 1,
+      "fan_in": 1,
+      "fan_out": 1,
+      "go_files": 4,
+      "test_files": 1,
+      "imports": [
+        "internal/tailcat"
+      ]
+    },
+    "src/tcp": {
+      "level": 5,
+      "fan_in": 3,
+      "fan_out": 5,
+      "go_files": 7,
+      "test_files": 10,
+      "imports": [
+        "src/comm",
+        "src/crypt",
+        "src/logger",
+        "src/message",
+        "src/redact"
+      ]
+    },
+    "src/termui": {
+      "level": 0,
+      "fan_in": 3,
+      "fan_out": 0,
+      "go_files": 2,
+      "test_files": 1,
+      "imports": []
+    },
+    "src/utils": {
+      "level": 1,
+      "fan_in": 5,
+      "fan_out": 4,
+      "go_files": 4,
+      "test_files": 3,
+      "imports": [
+        "src/codephrase",
+        "src/logger",
+        "src/receivefs",
+        "src/termui"
+      ]
+    },
+    "src/version": {
+      "level": 0,
+      "fan_in": 4,
+      "fan_out": 0,
+      "go_files": 1,
+      "test_files": 0,
+      "imports": []
+    },
+    "src/webassets": {
+      "level": 0,
+      "fan_in": 1,
+      "fan_out": 0,
+      "go_files": 1,
+      "test_files": 1,
+      "imports": []
+    },
+    "src/webcli": {
+      "level": 4,
+      "fan_in": 1,
+      "fan_out": 8,
+      "go_files": 1,
+      "test_files": 1,
+      "imports": [
+        "internal/cli",
+        "src/logger",
+        "src/models",
+        "src/publicrelay",
+        "src/store",
+        "src/version",
+        "src/webassets",
+        "src/webrelay"
+      ]
+    },
+    "src/webrelay": {
+      "level": 3,
+      "fan_in": 1,
+      "fan_out": 4,
+      "go_files": 1,
+      "test_files": 1,
+      "imports": [
+        "src/logger",
+        "src/publicrelay",
+        "src/store",
+        "src/version"
+      ]
+    }
+  }
+}

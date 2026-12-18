@@ -1,0 +1,544 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage[vietnamese]{babel}
+\usepackage[margin=2.1cm]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
+\usepackage{enumitem}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!70!black,
+  urlcolor=blue!70!black,
+  pdftitle={Bao cao Kiem thu Chuc nang Du an croc}
+}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\title{\textbf{BÁO CÁO BÀI TẬP LỚN KIỂM THỬ PHẦN MỀM}\\
+\large Kiểm thử chức năng tự động cho dự án \texttt{croc}}
+\author{Học phần Đảm bảo chất lượng phần mềm -- Trường Đại học Công nghệ (UET)}
+\date{Tháng 12/2026}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+
+% ============================================================================
+\section{Giới thiệu \texttt{croc} và kiến trúc các module, package}
+% ============================================================================
+
+\subsection{Tổng quan về dự án}
+Chuyển một tệp lớn giữa hai máy tính đứng sau tường lửa hoặc NAT thường buộc người dùng phải tải lên dịch vụ lưu trữ trung gian rồi gửi đường dẫn tải xuống. \texttt{croc} (phiên bản v11, viết bằng Go) giải quyết bài toán này theo hướng trực tiếp hơn: người gửi chạy một lệnh ngắn để sinh mã trao đổi (\textit{codephrase}), còn người nhận nhập đúng mã đó để kéo dữ liệu về máy. Hai đầu cuối gặp nhau qua một máy chủ chuyển tiếp (\textit{relay}), sau đó thực hiện giao thức trao đổi khóa chứng thực bằng mật khẩu (PAKE) nhằm thiết lập kênh mã hóa đầu cuối bằng AES-GCM hoặc ChaCha20-Poly1305. Máy chủ relay chỉ chuyển tiếp các khung byte đã mã hóa và không có khả năng đọc nội dung tệp.
+
+Phạm vi của bài tập này giới hạn ở \textbf{kiểm thử chức năng tự động} theo các mức từ đơn vị (Unit), tích hợp (Integration) đến hệ thống (System). Mọi ca kiểm thử đều chạy tự động qua công cụ chuẩn của Go (\texttt{go test}) cùng bộ phân tích độ phủ, tách biệt hoàn toàn với bộ kiểm thử sẵn có của kho mã nguồn.
+
+\subsection{Các module, package chính và quan hệ phụ thuộc}
+Quá trình phân tích cây phụ thuộc bằng \texttt{go list} ghi nhận \textbf{37 package} nội bộ trong module \texttt{croc}. Đồ thị phụ thuộc giữa các package có dạng đồ thị có hướng không chu trình (DAG) gồm \textbf{9 tầng từ L0 đến L8}; trong đó có 18 package lá ở tầng L0 không phụ thuộc vào bất kỳ package nội bộ nào khác. Cấu trúc sạch và phân tầng này cho phép kiểm thử đơn vị độc lập các hàm cốt lõi mà không phải xây dựng lớp giả lập phức tạp.
+
+Các package trực tiếp tham gia vào luồng truyền dữ liệu được chia thành năm nhóm chức năng:
+\begin{itemize}[nosep]
+  \item \textbf{Xử lý mã trao đổi và mật mã (L0):} \texttt{codephrase} chịu trách nhiệm sinh và phân tích mã trao đổi thành tên phòng relay cùng mật khẩu PAKE; \texttt{pakekey} dẫn xuất khóa phiên, thẻ xác nhận hai chiều và định danh phiên từ cuộc bắt tay PAKE; \texttt{crypt} cung cấp các hàm sinh khóa PBKDF2/Argon2 và mã hóa xác thực AES-GCM, ChaCha20-Poly1305.
+  \item \textbf{An toàn hệ thống tệp và nén dữ liệu (L0--L1):} \texttt{receivefs} chuẩn hóa đường dẫn nhận từ bên gửi không đáng tin cậy, ngăn leo thư mục (\textit{path traversal}) và phát hiện xung đột tên tệp đa nền tảng; \texttt{compress} nén và giải nén luồng dữ liệu theo chuẩn Deflate với giới hạn dung lượng đầu ra.
+  \item \textbf{Tiện ích và đóng gói giao thức (L1--L4):} \texttt{utils}, \texttt{models} và \texttt{comm} xử lý băm tệp, quét chunk thiếu khi truyền tiếp và khung truyền byte trên kết nối TCP; \texttt{message} kết hợp \texttt{comm}, \texttt{compress}, \texttt{crypt} cùng \texttt{bundle} để mã hóa, nén và đóng gói các bản tin điều khiển.
+  \item \textbf{Chuyển tiếp mạng và lõi truyền tệp (L5--L6):} \texttt{tcp} cài đặt máy chủ Relay ghép cặp các phòng chờ theo mật khẩu và giới hạn tài nguyên; \texttt{croc} tích hợp toàn bộ 16 package phía dưới để điều phối phiên gửi và nhận giữa hai máy.
+  \item \textbf{Giao diện dòng lệnh (L7--L8):} \texttt{cli} và package gốc \texttt{main} phân tích cờ dòng lệnh, áp dụng chính sách biến môi trường và điều phối lệnh \texttt{send}, \texttt{relay} cùng chế độ nhận mặc định.
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{Phân tầng phụ thuộc các package chính trong luồng truyền tệp của \texttt{croc}}
+\small
+\begin{tabular}{clccp{6.8cm}}
+\toprule
+\textbf{Tầng} & \textbf{Package} & \textbf{Fan-In} & \textbf{Fan-Out} & \textbf{Phụ thuộc nội bộ trực tiếp} \\
+\midrule
+L0 & \texttt{logger}     & 12 & 0 & Không (module lá) \\
+L0 & \texttt{codephrase} & 4  & 0 & Không (module lá) \\
+L0 & \texttt{receivefs}  & 4  & 0 & Không (module lá) \\
+L0 & \texttt{crypt}      & 3  & 0 & Không (module lá) \\
+L0 & \texttt{pakekey}    & 3  & 0 & Không (module lá) \\
+L0 & \texttt{bundle}     & 2  & 0 & Không (module lá) \\
+L1 & \texttt{compress}   & 2  & 1 & \texttt{logger} \\
+L1 & \texttt{utils}      & 5  & 4 & \texttt{codephrase}, \texttt{logger}, \texttt{receivefs}, \texttt{termui} \\
+L2 & \texttt{models}     & 4  & 2 & \texttt{logger}, \texttt{utils} \\
+L3 & \texttt{comm}       & 6  & 3 & \texttt{logger}, \texttt{models}, \texttt{utils} \\
+L4 & \texttt{message}    & 3  & 5 & \texttt{bundle}, \texttt{comm}, \texttt{compress}, \texttt{crypt}, \texttt{logger} \\
+L5 & \texttt{tcp}        & 3  & 5 & \texttt{comm}, \texttt{crypt}, \texttt{logger}, \texttt{message}, \texttt{redact} \\
+L6 & \texttt{croc}       & 1  & 16 & Tích hợp toàn bộ L0--L5 \\
+L7 & \texttt{cli}        & 1  & 17 & \texttt{croc}, \texttt{tcp}, \texttt{codephrase}, \texttt{pakekey}, \texttt{utils}, ... \\
+L8 & \texttt{main}       & 0  & 2  & \texttt{cli}, \texttt{utils} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/depgraph.pdf}
+\caption{Đồ thị phụ thuộc các package cốt lõi của \texttt{croc} được kiểm chứng và vẽ tự động bằng Python từ kết quả phân tích \texttt{go list}.}
+\end{figure}
+
+Nhìn vào chỉ số Fan-In cao ở các tầng thấp, nhóm chọn chiến lược tích hợp \textbf{từ dưới lên (Bottom-Up)}. Kiểm thử hoàn chỉnh các hàm lá thuộc L0 và L1 giúp đảm bảo nền tảng mã hóa, giải nén và lọc đường dẫn chạy đúng trước khi ghép lên \texttt{message} (L4), \texttt{tcp} (L5), \texttt{croc} (L6) và giao diện dòng lệnh \texttt{cli}/\texttt{main} (L7--L8). Nếu xảy ra lỗi ở tầng cao, phạm vi nghi ngờ thu hẹp ngay về lớp mới ghép thêm thay vì lan xuống các module mật mã bên dưới.
+
+% ============================================================================
+\section{Kiểm thử hộp đen các hàm entrypoint (ECT và BVA)}
+% ============================================================================
+
+Không thể xây dựng đặc tả hộp đen cho toàn bộ hàng trăm hàm phụ trong kho mã nguồn, nên nhóm chọn \textbf{5 nhóm hàm entrypoint lõi} nằm trên trục xử lý chính của mỗi phiên truyền thuộc các package \texttt{codephrase}, \texttt{crypt}, \texttt{pakekey}, \texttt{receivefs} và \texttt{compress}.
+
+Nguyên tắc áp dụng hai kỹ thuật kiểm thử hộp đen được tách bạch rõ ràng theo kiểu dữ liệu đầu vào:
+\begin{itemize}[nosep]
+  \item \textbf{ECT (Equivalence Class Testing -- Phân hoạch tương đương)} áp dụng cho mọi hàm, đặc biệt là các đầu vào dạng chuỗi, mảng byte, cờ logic hoặc cấu trúc. Với mỗi hàm, bài báo cáo nêu cụ thể \textbf{tiêu chí phân hoạch}, phân rõ các lớp tương đương hợp lệ và không hợp lệ trước khi chọn đại diện sinh Expected Output (EO).
+  \item \textbf{BVA (Boundary Value Analysis -- Phân tích giá trị biên)} \textbf{chỉ áp dụng cho các tham số đầu vào kiểu số} có miền giá trị có thứ tự rõ ràng: cụ thể là \texttt{relayCount} và \texttt{relayIndex} trong \texttt{codephrase.\allowbreak GenerateForRelay}/\allowbreak\texttt{RelayIndex}, tham số \texttt{maxOutputSize} trong \texttt{compress.\allowbreak DecompressTo}, và tham số \texttt{level} trong \texttt{compress.\allowbreak CompressWithOption}. Các đầu vào dạng chuỗi hoặc mảng byte không có khái niệm biên số học nên không dùng BVA.
+\end{itemize}
+
+\subsection{Package \texttt{codephrase}: \texttt{Parse} (ECT) và \texttt{GenerateForRelay}, \texttt{RelayIndex} (BVA)}
+\textbf{Use case sử dụng hàm:} Khi người gửi tạo mã hoặc người nhận nhập mã trao đổi, hệ thống gọi \texttt{codephrase.Parse} để tách chuỗi thành \texttt{RoomName} (đã băm SHA-256 kèm hậu tố \texttt{"croc"} gửi lên relay) và \texttt{PAKEPassphrase} (giữ bí mật ở hai đầu cuối). Khi hệ thống vận hành cụm nhiều relay công cộng, \texttt{RelayIndex} và \texttt{GenerateForRelay} ánh xạ mã trao đổi vào đúng một relay theo chỉ số số nguyên trong dải $[0, \text{relayCount}-1]$.
+
+\paragraph{Phân hoạch tương đương (ECT) cho \texttt{codephrase.Parse(secret string)}:} Đầu vào là kiểu chuỗi nên chỉ dùng ECT dựa trên \textbf{hai tiêu chí phân hoạch}:
+\begin{enumerate}[nosep]
+  \item \textit{Tiêu chí 1 -- Điều kiện độ dài chuỗi tối thiểu (6 byte):} Lớp không hợp lệ ($<6$ byte, đại diện: chuỗi rỗng và chuỗi 5 ký tự) và lớp hợp lệ ($\ge 6$ byte).
+  \item \textit{Tiêu chí 2 -- Cấu trúc từ phân tách bởi dấu gạch nối và tập ký tự:} Gồm 4 lớp hợp lệ khác nhau về quy tắc tách phòng: (a) đúng 3 từ thuộc từ điển EFF kể cả từ ghép gạch nối \texttt{"yo-yo"}; (b) đúng 3 từ chữ thường ASCII ngoài EFF; (c) đúng 4 từ chữ thường ASCII theo chuẩn tương thích cũ; (d) các chuỗi còn lại (chứa chữ hoa, chữ số, từ 5 từ trở lên hoặc có phân đoạn rỗng \texttt{--}) rơi về quy tắc legacy cắt theo chỉ số byte \texttt{[:4]} và \texttt{[5:]}.
+\end{enumerate}
+
+\begin{table}[ht]
+\centering
+\caption{Ca kiểm thử ECT cho \texttt{codephrase.Parse(secret string)}}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{L{1.5cm} L{2.6cm} L{3.3cm} Y c}
+\toprule
+\textbf{Mã TC} & \textbf{Tiêu chí \& Lớp ECT} & \textbf{Đầu vào (\texttt{secret})} & \textbf{Expected Output (EO)} & \textbf{Kết quả} \\
+\midrule
+\texttt{TC-CP-01} & TC1: Không hợp lệ (rỗng) & \texttt{""} & Trả lỗi \texttt{ErrCodeTooShort} & \textbf{Pass} \\
+\texttt{TC-CP-02} & TC1: Không hợp lệ ($<6$ byte) & \texttt{"12345"} & Trả lỗi \texttt{ErrCodeTooShort} & \textbf{Pass} \\
+\texttt{TC-CP-03} & TC1 hợp lệ + TC2(d): Legacy 6 byte & \texttt{"1234-a"} & \texttt{FormatLegacy}, phòng = SHA256(\texttt{"1234croc"}), pass = \texttt{"a"} & \textbf{Pass} \\
+\texttt{TC-CP-04} & TC2(a): 3 từ EFF có gạch nối & \texttt{"yo-yo-acid-acorn"} & \texttt{FormatThreeWord}, phòng = SHA256(\texttt{"yo-yocroc"}), pass = \texttt{"acid-acorn"} & \textbf{Pass} \\
+\texttt{TC-CP-05} & TC2(b): 3 từ ASCII thường & \texttt{"alpha-bravo-charlie"} & \texttt{FormatThreeWord}, phòng = SHA256(\texttt{"alphacroc"}), pass = \texttt{"bravo-charlie"} & \textbf{Pass} \\
+\texttt{TC-CP-06} & TC2(c): 4 từ ASCII thường & \texttt{"alpha-bravo-\allowbreak charlie-delta"} & \texttt{FormatFourWord}, phòng = SHA256(\texttt{"alpha-bravocroc"}), pass = \texttt{"charlie-delta"} & \textbf{Pass} \\
+\texttt{TC-CP-07} & TC2(d): Hỗn hợp hoa/số & \texttt{"9009-Secret-Code"} & \texttt{FormatLegacy}, phòng = SHA256(\texttt{"9009croc"}), pass = \texttt{"Secret-Code"} & \textbf{Pass} \\
+\texttt{TC-CP-08} & TC2(d): 5 từ chữ thường & \texttt{"one-two-three-\allowbreak four-five"} & \texttt{FormatLegacy}, phòng = SHA256(\texttt{"one-croc"}), pass = \texttt{"wo-three-four-five"} & \textbf{Pass} \\
+\texttt{TC-CP-09} & TC2(d): Phân đoạn rỗng & \texttt{"abc--def"} & \texttt{FormatLegacy}, phòng = SHA256(\texttt{"abc-croc"}), pass = \texttt{"def"} & \textbf{Pass} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Phân tích giá trị biên (BVA) trên tham số số của \texttt{GenerateForRelay} và \texttt{RelayIndex}:} Hai hàm nhận trực tiếp hai tham số số nguyên \texttt{relayCount} (miền hợp lệ $[1, +\infty)$) và \texttt{relayIndex} (miền hợp lệ $[0, \text{relayCount}-1]$). Với kích thước cụm cố định $\text{relayCount} = 4$, miền hợp lệ của \texttt{relayIndex} là $[0, 3]$.
+
+\begin{table}[ht]
+\centering
+\caption{Ca kiểm thử BVA trên tham số số \texttt{relayCount} và \texttt{relayIndex}}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{L{1.6cm} L{3.3cm} L{3.1cm} Y c}
+\toprule
+\textbf{Mã TC} & \textbf{Tên hàm (inputs)} & \textbf{Đầu vào biên số học} & \textbf{Expected Output (EO)} & \textbf{Kết quả} \\
+\midrule
+\texttt{TC-CP-10} & \texttt{RelayIndex(code, relayCount)} & \texttt{relayCount} $\in \{0\text{ (min}-1\text{)}, -1\}$ & Trả lỗi \texttt{ErrInvalidRelayCount} & \textbf{Pass} \\
+\texttt{TC-CP-11} & \texttt{RelayIndex(code, relayCount)} & \texttt{relayCount} $\in \{1\text{ (min)}, 5\text{ (nom)}\}$ & Trả \texttt{0} khi $\text{count}=1$; trả kết quả xác định trong $[0, 4]$ khi $\text{count}=5$ & \textbf{Pass} \\
+\texttt{TC-CP-12a} & \texttt{GenerateForRelay(\allowbreak relayIndex, relayCount)} & \texttt{(0, 0)} [\texttt{count}=$\text{min}-1$]; \texttt{(0, 1)} [\texttt{count}=$\text{min}$] & \texttt{(0,0)} trả \texttt{ErrInvalidRelayCount}; \texttt{(0,1)} sinh mã hợp lệ & \textbf{Pass} \\
+\texttt{TC-CP-12b} & \texttt{GenerateForRelay(\allowbreak relayIndex, relayCount)} & \texttt{(-1, 4)} [$\text{min}-1$]; \texttt{(4, 4)} [$\text{max}+1$] & Trả lỗi \texttt{ErrInvalidRelayIndex} & \textbf{Pass} \\
+\texttt{TC-CP-12c} & \texttt{GenerateForRelay(\allowbreak relayIndex, relayCount)} & \texttt{(i, 4)}, $i \in \{0,1,2,3\}$ [$\text{min}, \text{min}+1, \text{max}-1, \text{max}$] & Sinh mã sao cho \texttt{RelayIndex(code, 4) == i} & \textbf{Pass} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Hàm \texttt{crypt.DecryptAEAD} và nhóm hàm mật mã (ECT)}
+\textbf{Use case sử dụng hàm:} Mỗi khung dữ liệu nhận từ kết nối mạng đều đi qua \texttt{crypt.DecryptAEAD} (hoặc phiên bản tại chỗ \texttt{DecryptAEADInPlace}) để xác thực thẻ GCM trước khi giải mã. Dữ liệu đầu vào là các mảng byte (bản mã, khóa, mật khẩu), không có tham số số độc lập nên nhóm áp dụng hoàn toàn \textbf{ECT} theo \textbf{ba tiêu chí phân hoạch}:
+\begin{enumerate}[nosep]
+  \item \textit{Tiêu chí 1 -- Tính hợp lệ của mật khẩu dẫn xuất và kích thước khóa AES:} Passphrase rỗng (không hợp lệ) vs không rỗng (hợp lệ), kèm nhánh salt \texttt{nil} vs salt cung cấp sẵn; khóa AES có độ dài nằm trong tập chuẩn $\{16, 24, 32\}$ byte (hợp lệ) vs ngoài tập chuẩn (không hợp lệ).
+  \item \textit{Tiêu chí 2 -- Cấu trúc chiều dài mảng bản mã so với phần phụ \texttt{Nonce + Overhead}:} Mảng bản mã ngắn hơn ngưỡng tối thiểu của giao thức (27 byte với AES-GCM, 23 byte với ChaCha20 -- không hợp lệ) vs mảng đủ cấu trúc (bản mã của dữ liệu rỗng dài đúng 28 byte và bản mã có payload).
+  \item \textit{Tiêu chí 3 -- Tính toàn vẹn thẻ xác thực và sự khớp khóa:} Bản mã nguyên vẹn giải mã bằng đúng khóa (hợp lệ) vs bản mã bị sửa đổi 1 byte hoặc giải mã bằng khóa sai (không hợp lệ).
+\end{enumerate}
+
+\begin{table}[ht]
+\centering
+\caption{Ca kiểm thử ECT cho \texttt{crypt.DecryptAEAD} và nhóm hàm dẫn xuất/mã hóa}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{L{1.6cm} L{3.1cm} L{3.1cm} Y c}
+\toprule
+\textbf{Mã TC} & \textbf{Tiêu chí \& Lớp ECT} & \textbf{Đầu vào đại diện} & \textbf{Expected Output (EO)} & \textbf{Kết quả} \\
+\midrule
+\texttt{TC-CR-01} & TC1: Passphrase không hợp lệ (rỗng) & \texttt{New(nil, nil)}, \texttt{New([], salt)} & Trả lỗi từ chối passphrase rỗng & \textbf{Pass} \\
+\texttt{TC-CR-02} & TC1: Passphrase hợp lệ, salt \texttt{nil} vs cố định & \texttt{New("a", nil)}, \texttt{New("a", salt1)} & Sinh khóa 32 byte, khớp tuyệt đối khi tái sử dụng cùng salt & \textbf{Pass} \\
+\texttt{TC-CR-04} & TC1: Độ dài khóa AES ngoài vs trong $\{16,24,32\}$ & Khóa 0, 15, 17, 31, 33 byte vs 16, 24, 32 byte & Từ chối mọi khóa ngoài tập chuẩn; mã hóa/giải mã đúng với AES-128/192/256 & \textbf{Pass} \\
+\texttt{TC-CR-05a} & TC2: Bản mã thiếu cấu trúc \texttt{Nonce+Tag} & Mảng 27 byte vào \texttt{DecryptAEAD} & Trả lỗi \texttt{"incorrect passphrase"}, tránh panic cắt mảng & \textbf{Pass} \\
+\texttt{TC-CR-05b} & TC2: Bản mã đủ cấu trúc (payload rỗng) & \texttt{EncryptAEAD([])} (28 byte) & Giải mã thành công, trả về lát cắt rỗng độ dài 0 & \textbf{Pass} \\
+\texttt{TC-CR-05c} & TC3: Bản mã bị sửa đổi hoặc sai khóa & Lật bit cuối bằng \texttt{0xFF}; dùng khóa khác & Trả lỗi xác thực AEAD, không trả dữ liệu giải mã & \textbf{Pass} \\
+\texttt{TC-CR-06..07} & TC2 \& TC3 trên ChaCha20-Poly1305 & Mảng 23 byte, 24 byte, bản mã thật và sửa tag & 23 byte báo ngắn hơn nonce; 24 byte và bản mã sửa tag lỗi xác thực; bản mã đúng giải mã khớp & \textbf{Pass} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Hàm \texttt{pakekey.Derive} và \texttt{pakekey.Confirm} (ECT)}
+\textbf{Use case sử dụng hàm:} Sau khi bắt tay PAKE xong, khóa chia sẻ thô cùng ngữ cảnh phiên (\texttt{Context}) được đưa vào \texttt{pakekey.Derive} để mở rộng bằng HKDF-SHA256 thành khóa mã hóa 32 byte, hai thẻ xác nhận vai trò (\texttt{ConfirmationA}, \texttt{ConfirmationB}), gốc xác thực \texttt{SASRoot} và \texttt{SessionID}. Vì đầu vào là mảng byte và struct trường văn bản/byte, nhóm áp dụng \textbf{ECT} theo \textbf{bốn tiêu chí phân hoạch}:
+\begin{enumerate}[nosep]
+  \item \textit{Tiêu chí 1 -- Trạng thái có mặt của các trường bắt buộc:} Thiếu một trong các trường \texttt{sharedKey}, \texttt{Curve}, \texttt{Initiator}, \texttt{Responder} (4 lớp không hợp lệ) vs đầy đủ tất cả trường (hợp lệ).
+  \item \textit{Tiêu chí 2 -- Tập giá trị danh mục \texttt{Purpose}:} Thuộc 3 mục đích được định nghĩa (\texttt{peer-transfer}, \texttt{local-ip-probe}, \texttt{peer-ssh}) vs giá trị ngoài danh mục.
+  \item \textit{Tiêu chí 3 -- Độ dài mảng \texttt{Salt} so với hằng số giao thức \texttt{SaltSize = 32} byte:} Ngắn hơn 32 byte, dài hơn 32 byte (không hợp lệ) vs đúng 32 byte (hợp lệ).
+  \item \textit{Tiêu chí 4 -- Điều kiện đối chiếu hằng thời gian trong \texttt{Confirm}:} Thẻ sai độ dài chuẩn SHA-256 (khác 32 byte), thẻ đủ 32 byte nhưng lệch giá trị (hai lớp trả \texttt{false}) vs hai thẻ 32 byte trùng khớp (trả \texttt{true}).
+\end{enumerate}
+
+\begin{table}[ht]
+\centering
+\caption{Ca kiểm thử ECT cho \texttt{pakekey.Derive}, \texttt{Identities} và \texttt{Confirm}}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{L{1.8cm} L{3.2cm} L{2.9cm} Y c}
+\toprule
+\textbf{Mã TC} & \textbf{Tiêu chí \& Lớp ECT} & \textbf{Đầu vào đại diện} & \textbf{Expected Output (EO)} & \textbf{Kết quả} \\
+\midrule
+\texttt{TC-PK-01..02} & TC2: Danh mục \texttt{Purpose} hợp lệ vs không hợp lệ & 3 hằng số chuẩn vs \texttt{"unknown-purpose"}, \texttt{room=""} & Sinh định danh \texttt{idA $\neq$ idB} khi hợp lệ; trả lỗi khi sai mục đích hoặc thiếu phòng & \textbf{Pass} \\
+\texttt{TC-PK-04..07} & TC1: Thiếu từng trường bắt buộc & \texttt{sharedKey=nil}, \texttt{Curve=""}, \texttt{Initiator=nil}, \texttt{Responder=nil} & Trả lỗi yêu cầu trường bị thiếu tương ứng & \textbf{Pass} \\
+\texttt{TC-PK-08..09} & TC3: \texttt{Salt} sai độ dài chuẩn 32 byte & Mảng 31 byte và 33 byte & Trả lỗi yêu cầu \texttt{Salt} đúng 32 byte & \textbf{Pass} \\
+\texttt{TC-PK-10} & TC2: \texttt{Purpose} sai trong \texttt{Derive} & \texttt{Purpose = "invalid"} & Trả lỗi mục đích không được hỗ trợ & \textbf{Pass} \\
+\texttt{TC-PK-11} & TC1+TC2+TC3: Lớp hợp lệ toàn phần & Ngữ cảnh đầy đủ, \texttt{Salt} 32 byte & Trả 5 trường đều dài 32 byte; \texttt{ConfirmationA $\neq$ ConfirmationB} & \textbf{Pass} \\
+\texttt{TC-PK-12} & TC4: Ba lớp đối chiếu của \texttt{Confirm} & 31 byte giống nhau; 32 byte lệch; 32 byte khớp & Chỉ trả \texttt{true} khi khớp đủ 32 byte; hai lớp còn lại trả \texttt{false} & \textbf{Pass} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Hàm \texttt{receivefs.Normalize} và nhóm kiểm tra manifest/symlink (ECT)}
+\textbf{Use case sử dụng hàm:} Trước khi ghi tệp hoặc tạo thư mục từ danh sách manifest mà bên gửi cung cấp, máy nhận gọi \texttt{receivefs.Normalize} để chuẩn hóa đường dẫn về dạng tương đối NFC phân cách bằng \texttt{"/"} và loại bỏ mọi đường dẫn nguy hiểm. Do đầu vào là chuỗi và biến boolean \texttt{allowRoot}, hàm được kiểm thử bằng \textbf{ECT} dựa trên \textbf{năm tiêu chí phân hoạch}:
+\begin{enumerate}[nosep]
+  \item \textit{Tiêu chí 1 -- Tính hợp lệ bảng mã UTF-8 và ký tự in được:} Chuỗi chứa byte UTF-8 hỏng hoặc ký tự điều khiển \texttt{\textbackslash x00} (không hợp lệ) vs chuỗi UTF-8 hợp lệ (bao gồm dạng NFD cần quy về NFC).
+  \item \textit{Tiêu chí 2 -- Ngữ nghĩa thư mục gốc kết hợp cờ \texttt{allowRoot}:} Đường dẫn đại diện gốc (\texttt{""}, \texttt{"."}, \texttt{"./."}) với \texttt{allowRoot=true} (hợp lệ, trả \texttt{"."}) vs \texttt{allowRoot=false} (không hợp lệ).
+  \item \textit{Tiêu chí 3 -- Tính tương đối và giới hạn trong thư mục nhận:} Đường dẫn tương đối an toàn (có thể dùng \texttt{\textbackslash}) vs đường dẫn tuyệt đối POSIX (\texttt{/}), ổ đĩa/UNC Windows (\texttt{C:/}, \texttt{\textbackslash\textbackslash server\textbackslash share}) hoặc chứa đoạn leo cấp \texttt{..}.
+  \item \textit{Tiêu chí 4 -- Quy tắc tương thích tên tệp đa nền tảng (Windows):} Tên chứa luồng phụ ADS (\texttt{:}), ký tự chấm/khoảng trắng ở cuối, tên thiết bị dành riêng (\texttt{CON}, \texttt{COM1..9}, \texttt{COM\textsuperscript{1}}, \texttt{LPT9}) vs tên thông thường (\texttt{COM0}).
+  \item \textit{Tiêu chí 5 -- Vùng thư mục nhạy cảm và tính duy nhất trong manifest:} Đường dẫn chứa \texttt{.ssh}, \texttt{.gnupg} hoặc bí danh NTFS 8.3 (\texttt{SSH\textasciitilde1}) bị chặn; thư mục \texttt{.git} hay tên có dấu \texttt{\textasciitilde} không phải bí danh số (\texttt{ssh\textasciitilde}, \texttt{ssh\textasciitilde abc}) được phép. Ở mức danh sách (\texttt{ValidateEntries}), phân hoạch thêm lớp xung đột hoa/thường, xung đột NFC/NFD và xung đột tệp nằm dưới tên tệp thường.
+\end{enumerate}
+
+\begin{table}[ht]
+\centering
+\caption{Ca kiểm thử ECT cho \texttt{receivefs.Normalize}, \texttt{NormalizeSymlinkTarget} và \texttt{ValidateEntries}}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{L{1.9cm} L{3.1cm} L{3.3cm} Y c}
+\toprule
+\textbf{Mã TC} & \textbf{Tiêu chí \& Lớp ECT} & \textbf{Đầu vào đại diện} & \textbf{Expected Output (EO)} & \textbf{Kết quả} \\
+\midrule
+\texttt{TC-RF-01..02} & TC3: Tương đối hợp lệ có \texttt{\textbackslash}, \texttt{.} & \texttt{dir\textbackslash.\textbackslash sub\textbackslash\textbackslash file.txt}, \texttt{false} & Chuẩn hóa thành \texttt{"dir/sub/file.txt"} & \textbf{Pass} \\
+\texttt{TC-RF-03..05} & TC2: Gốc với \texttt{allowRoot=true} & \texttt{""}, \texttt{"."}, \texttt{"./."}, \texttt{true} & Trả về \texttt{"."} không lỗi & \textbf{Pass} \\
+\texttt{TC-RF-11..12} & TC2: Gốc với \texttt{allowRoot=false} & \texttt{""}, \texttt{"./."}, \texttt{false} & Trả lỗi \texttt{ErrUnsafePath} & \textbf{Pass} \\
+\texttt{TC-RF-06..07} & TC1 \& TC5: Unicode NFD; \texttt{.git} hợp lệ & \texttt{"cafe\textbackslash u0301.txt"}, \texttt{".git/config"} & Chuyển sang NFC \texttt{"café.txt"}; cho phép \texttt{".git/config"} & \textbf{Pass} \\
+\texttt{TC-RF-10,17} & TC1: UTF-8 sai; ký tự điều khiển & \texttt{"bad\textbackslash xffname"}, \texttt{"file\textbackslash x00name.txt"} & Trả lỗi \texttt{ErrUnsafePath} & \textbf{Pass} \\
+\texttt{TC-RF-13..16} & TC3: Tuyệt đối POSIX/Win/UNC, \texttt{..} & \texttt{"/etc/passwd"}, \texttt{"C:/win.ini"}, \texttt{"a/../../x"} & Trả lỗi \texttt{ErrUnsafePath} & \textbf{Pass} \\
+\texttt{TC-RF-18..25} & TC4: ADS, ký tự cuối, thiết bị Windows vs \texttt{COM0} & \texttt{"a:b"}, \texttt{"file."}, \texttt{"CON.txt"}, \texttt{"COM1"}, \texttt{"COM\textsuperscript{1}"}, \texttt{"COM0"} & Chặn các tên vi phạm Windows; chấp nhận \texttt{"COM0"} & \textbf{Pass} \\
+\texttt{TC-RF-08..09, 26..28} & TC5: Thư mục nhạy cảm \& bí danh 8.3 & \texttt{".ssh/k"}, \texttt{".GNUPG/x"}, \texttt{"SSH\textasciitilde1/k"} vs \texttt{"ssh\textasciitilde"}, \texttt{"ssh\textasciitilde abc"} & Chặn 3 đường dẫn nhạy cảm (\texttt{ErrSensitivePath}); cho phép 2 chuỗi không phải bí danh & \textbf{Pass} \\
+\texttt{TC-RF-29..30} & Symlink: trong gốc vs thoát gốc, tuyệt đối, quá 64 KiB & \texttt{"../../t"} vs \texttt{"../../../e"} ở depth 2; \texttt{"/etc/hosts"} & Chấp nhận symlink nằm trong thư mục nhận; trả \texttt{ErrUnsafePath} / \texttt{ErrAbsoluteSymlinkTarget} khi vi phạm & \textbf{Pass} \\
+\texttt{TC-RF-31..33} & TC5 (\texttt{ValidateEntries}): Không xung đột vs va chạm & \texttt{Report.txt}/\texttt{report.txt}; NFC/NFD; \texttt{node} \& \texttt{node/child} & Chấp nhận manifest sạch; trả \texttt{ErrPathCollision} với mọi va chạm & \textbf{Pass} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Hàm \texttt{compress.DecompressTo} và \texttt{compress.CompressWithOption} (BVA trên tham số số + ECT)}
+\textbf{Use case sử dụng hàm:} Trước khi mã hóa, \texttt{croc} nén bản tin JSON và nhiều khối tệp bằng thuật toán Deflate. Ở chiều giải nén, \texttt{compress.DecompressTo} nhận tham số số \texttt{maxOutputSize int64} để chặn tấn công bung nén quá bộ nhớ (\textit{zip-bomb}): dữ liệu đi qua \texttt{io.LimitedReader} giới hạn đúng \texttt{maxOutputSize} byte rồi đọc thăm dò thêm 1 byte để phát hiện trường hợp vượt trần. Ở chiều nén tùy chọn, \texttt{compress.CompressWithOption} nhận tham số số \texttt{level int} thuộc miền hợp lệ $[-2, 9]$ của gói chuẩn \texttt{compress/flate}.
+
+\begin{itemize}[nosep]
+  \item \textbf{BVA trên tham số số \texttt{maxOutputSize} (\texttt{int64}):} Xét miền không âm $[0, +\infty)$ với các điểm biên $\text{min}-1 = -1$ và $\text{min} = 0$; đồng thời xét ngưỡng kích thước đầu ra thực tế $n = 1152$ byte tại ba điểm số liên tiếp $n-1 = 1151$, $n = 1152$ và $n+1 = 1153$.
+  \item \textbf{BVA trên tham số số \texttt{level} (\texttt{int}) trong miền $[-2, 9]$:} Kiểm thử đầy đủ các điểm $\text{min}-1 = -3$, $\text{min} = -2$ (\texttt{HuffmanOnly}), $\text{min}+1 = -1$ (\texttt{DefaultCompression}), giá trị điển hình $0$ và $5$, $\text{max}-1 = 8$, $\text{max} = 9$ (\texttt{BestCompression}), và $\text{max}+1 = 10$.
+  \item \textbf{ECT theo tiêu chí tính hợp lệ của luồng nén đầu vào:} Lớp luồng Deflate hợp lệ vs lớp luồng byte bị hỏng.
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{Ca kiểm thử BVA (tham số số) và ECT (luồng byte) cho package \texttt{compress}}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{L{1.6cm} L{1.15cm} L{3.5cm} L{2.9cm} Y c}
+\toprule
+\textbf{Mã TC} & \textbf{Kỹ thuật} & \textbf{Biên số học / Lớp ECT} & \textbf{Đầu vào} & \textbf{Expected Output (EO)} & \textbf{Kết quả} \\
+\midrule
+\texttt{TC-CM-01} & BVA & \texttt{maxOutputSize} $= -1$ ($\text{min}-1$) & Luồng nén hợp lệ, limit $-1$ & Trả lỗi yêu cầu giới hạn không âm & \textbf{Pass} \\
+\texttt{TC-CM-02} & BVA & \texttt{maxOutputSize} $= 0$ ($\text{min}$) & Nén rỗng vs nén 1 byte, limit $0$ & Rỗng trả 0 byte; 1 byte trả \texttt{ErrDecompressedSizeExceeded} & \textbf{Pass} \\
+\texttt{TC-CM-03} & BVA & \texttt{maxOutputSize} quanh $n=1152$: $1151, 1152, 1153$ & Dữ liệu 1152 byte đã nén & $1151$ trả \texttt{ErrDecompressedSizeExceeded}; $1152$ và $1153$ giải nén khớp 1152 byte & \textbf{Pass} \\
+\texttt{TC-CM-05a} & BVA & \texttt{level} hợp lệ trong $[-2, 9]$ & $\text{level} \in \{-2, -1, 0, 5, 8, 9\}$ & Nén và giải nén khôi phục đúng nguyên bản & \textbf{Pass} \\
+\texttt{TC-CM-05b} & BVA & \texttt{level} ngoài miền: $-3$ ($\text{min}-1$), $10$ ($\text{max}+1$) & $\text{level} \in \{-3, 10\}$ & Báo lỗi mức nén trong log và trả bộ đệm rỗng & \textbf{Pass} \\
+\texttt{TC-CM-06} & ECT & Luồng Deflate không hợp lệ (hỏng) & Mảng \texttt{0xff, 0xff, 0xff, 0xff, 0xff} & Trả lỗi giải nén tại cả limit $1024$ và limit $0$ & \textbf{Pass} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ============================================================================
+\section{Kiểm thử hộp trắng theo CFG và độ phủ nhánh (Branch Coverage)}
+% ============================================================================
+
+Nhóm sử dụng lại đúng \textbf{5 hàm lõi từ Mục 2} (\texttt{codephrase.\allowbreak Parse}, \texttt{crypt.\allowbreak DecryptAEAD}, \texttt{pakekey.\allowbreak Derive}, \texttt{receivefs.\allowbreak Normalize} và \texttt{compress.\allowbreak DecompressTo} kèm hàm nội bộ \texttt{decompress}) để phân tích đồ thị luồng điều khiển (CFG) và đo \textbf{Branch Coverage (C2)}. Việc giữ cùng một tập hàm giúp kiểm chứng xem các ca hộp đen ở Mục 2 đã phủ hết đường rẽ nhánh hay còn sót điều kiện ẩn nào trong cài đặt.
+
+Khi đọc chi tiết mã nguồn, bước phân tích CFG phát hiện thêm một số nhánh điều kiện mà kiểm thử hộp đen ban đầu chưa chạm tới: đoạn kiểm tra \texttt{word == ""} trong \texttt{isLowercaseWord} (được phủ bằng \texttt{"abc--def"}); hai nhánh thoát sớm của bộ nhận diện bí danh NTFS 8.3 trong \texttt{ForbiddenComponent} (được phủ bằng \texttt{"ssh\textasciitilde"} và \texttt{"ssh\textasciitilde abc"}); nhánh tái sử dụng vs cấp phát mới bộ đệm trong \texttt{CompressTo} và \texttt{EncryptAEADTo}.
+
+\subsection{Đồ thị luồng điều khiển (CFG) của hai hàm tiêu biểu}
+
+\paragraph{CFG của \texttt{codephrase.Parse}:} Hàm gồm 4 nút quyết định tương ứng các dòng đánh số \texttt{1}, \texttt{6}, \texttt{10} và \texttt{14}, tạo ra 8 nhánh quyết định (True/False) và 9 khối cơ bản trong trình biên dịch Go. Toàn bộ 8 nhánh được phủ đủ 100\% bởi nhóm ca \texttt{TC-CP-01} đến \texttt{TC-CP-09}.
+
+\begin{figure}[ht]
+\centering
+% Bản có mã nguồn bên cạnh (đổi sang figures/cfg_parse_only.pdf nếu muốn bản chỉ có đồ thị)
+\includegraphics[width=0.95\textwidth]{figures/cfg_parse_with_code.pdf}
+\caption{Mã nguồn đánh số và đồ thị dòng điều khiển (CFG) của \texttt{codephrase.Parse}: phủ đủ 8/8 nhánh quyết định (C2 = 100\%).}
+\end{figure}
+
+\paragraph{CFG của \texttt{receivefs.Normalize}:} Khác với chuỗi rẽ nhánh tuyến tính của \texttt{Parse}, hàm \texttt{Normalize} gồm 3 chốt tiền kiểm (\texttt{1}, \texttt{4}--\texttt{5}, \texttt{8}), vòng lặp duyệt từng thành phần đường dẫn tại nút \texttt{12} với nhánh \texttt{continue} quay lại từ \texttt{14} và nhánh quay vòng từ \texttt{22}, cùng chốt hậu kiểm \texttt{23}--\texttt{24} khi danh sách kết quả rỗng (như chuỗi \texttt{"./."}).
+
+\begin{figure}[ht]
+\centering
+% Bản có mã nguồn bên cạnh (đổi sang figures/cfg_normalize_only.pdf nếu muốn bản chỉ có đồ thị)
+\includegraphics[width=\textwidth]{figures/cfg_normalize_with_code.pdf}
+\caption{Mã nguồn đánh số và đồ thị dòng điều khiển (CFG) của \texttt{receivefs.Normalize}: phủ đủ 23/23 khối cơ bản (C2 = 100\%).}
+\end{figure}
+
+\subsection{Báo cáo độ phủ nhánh (Branch Coverage) thực nghiệm}
+Trình đo độ phủ của Go ở chế độ đếm (\texttt{-covermode=count}) gắn bộ đếm tại từng khối cơ bản (basic block) sinh ra bởi các cấu trúc điều khiển \texttt{if}, \texttt{else}, \texttt{switch/case} và \texttt{for}. Để đọc đúng số liệu trong Bảng dưới đây, cần phân biệt bốn chỉ số:
+\begin{itemize}[nosep]
+  \item \textbf{Khối CFG (C2):} Tỷ lệ khối cơ bản (tương ứng các nhánh trong đồ thị dòng điều khiển) đã được thực thi ít nhất một lần trên tổng số khối cơ bản của \textit{riêng hàm mục tiêu}. Đây là thước đo Branch Coverage (C2) ở cấp đơn vị hàm.
+  \item \textbf{Câu lệnh (C1):} Tỷ lệ câu lệnh thực thi được (\textit{executable statements}) đã chạy trên tổng số câu lệnh của \textit{riêng hàm mục tiêu}. Một khối CFG có thể chứa một hoặc nhiều câu lệnh tuần tự.
+  \item \textbf{C2 khả thi (Feasible C2):} Tỷ lệ phủ khối CFG sau khi loại trừ các nhánh phòng thủ bất khả thi về mặt toán học hoặc vật lý trong môi trường chạy thử (chẳng hạn lỗi \texttt{HKDF-SHA256} dưới trần 8160 byte hay lỗi cấp phát nguồn đọc bộ nhớ). Chỉ số này phản ánh mức độ đầy đủ thực chất của bộ ca kiểm thử.
+  \item \textbf{C2 toàn module:} Tỷ lệ phủ khối CFG của bộ kiểm thử đơn vị tính trên \textit{toàn bộ tệp hoặc package} chứa hàm mục tiêu (bao gồm cả các hàm phụ, hàm khởi tạo gói và nhánh xử lý lỗi hệ thống).
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{Kết quả đo Branch Coverage (C2) và Statement Coverage (C1) cho 5 hàm mục tiêu}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Hàm mục tiêu} & \textbf{Package} & \textbf{Khối CFG (C2)} & \textbf{Câu lệnh (C1)} & \textbf{C2 khả thi} & \textbf{C2 toàn module} \\
+\midrule
+\texttt{codephrase.Parse} & \texttt{codephrase} & 9/9 (100.0\%) & 19/19 (100.0\%) & 100.0\% & 93.3\% (97/104) \\
+\texttt{crypt.DecryptAEAD} & \texttt{crypt} & 3/3 (100.0\%) & 5/5 (100.0\%) & 100.0\% & 91.1\% (41/45) \\
+\texttt{pakekey.Derive} & \texttt{pakekey} & 14/16 (87.5\%) & 23/25 (92.0\%) & 100.0\% & 93.5\% (29/31) \\
+\texttt{receivefs.Normalize} & \texttt{receivefs} & 23/23 (100.0\%) & 27/27 (100.0\%) & 100.0\% & 99.0\% (94/95)$^*$ \\
+\texttt{compress.DecompressTo} & \texttt{compress} & 5/5 (100.0\%) & 6/6 (100.0\%) & 100.0\% & 86.8\% (33/38) \\
+\quad + \texttt{compress.decompress} & \texttt{compress} & 18/19 (94.7\%) & 23/25 (92.0\%) & 100.0\% & 86.8\% (33/38) \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}\raggedright{\scriptsize $^*$Tính trên toàn bộ nhóm hàm chuẩn hóa và kiểm tra đường dẫn của package \texttt{receivefs}.}
+\end{table}
+
+Ba hàm \texttt{codephrase.Parse}, \texttt{crypt.DecryptAEAD} và \texttt{receivefs.Normalize} đạt \textbf{100.0\% Branch Coverage} tuyệt đối. Hai hàm còn lại chỉ thiếu các nhánh phòng thủ không thể kích hoạt trong điều kiện thực thi bình thường:
+\begin{itemize}[nosep]
+  \item Trong \texttt{pakekey.Derive}, hai nhánh chưa chạy là nhánh báo lỗi khi đọc 96 byte và 32 byte từ HKDF-SHA256; về mặt toán học HKDF-SHA256 chỉ lỗi khi yêu cầu vượt trần $255 \times 32 = 8160$ byte.
+  \item Trong \texttt{compress.decompress}, nhánh chưa chạy duy nhất là lỗi trả về từ \texttt{decompressor.\allowbreak Reset} khi nguồn đọc là bộ đệm trong bộ nhớ (\texttt{bytes.Reader}) không dùng từ điển ngoài.
+  \item Ở quy mô module, việc kiểm toán các khối chưa chạy phát hiện một nhánh phòng thủ dư thừa trong hàm nội bộ \texttt{hasWindowsVolume} của package \texttt{receivefs}: điều kiện kiểm tra tiền tố UNC \texttt{"//"} không bao giờ chạy tới vì cả \texttt{Normalize} lẫn \texttt{Normalize\allowbreak SymlinkTarget} đã chặn mọi chuỗi bắt đầu bằng \texttt{"/"} ngay phía trước. Tương tự, các khối chưa phủ của \texttt{crypt} đều nằm ở nhánh lỗi \texttt{crypto/rand.Read} (nguồn ngẫu nhiên hệ điều hành không trả lỗi trên Go hiện đại).
+\end{itemize}
+
+% ============================================================================
+\section{Năm User Story chính, Kiểm thử tích hợp và Kiểm thử hệ thống}
+% ============================================================================
+
+Ở mức tích hợp (L4--L6) và mức hệ thống (chạy trực tiếp chương trình dòng lệnh \texttt{croc}), các ca kiểm thử được tổ chức từ \textbf{5 User Story} xếp theo tần suất sử dụng thực tế: bắt đầu bằng gửi nhận tệp đơn lẻ, kế đến là truyền tiếp tệp bị gián đoạn (resume), sau đó mới mở rộng sang thư mục nhiều cấp, gửi văn bản kèm ghi đè, và cuối cùng là nhóm tình huống ngoại lệ, bảo mật.
+
+\subsection{Phương pháp tích hợp Bottom-Up và quy trình thiết kế ca kiểm thử}
+Thay vì viết nhiều \textit{stub} giả lập cho mật mã, nén hay giao thức mạng, nhóm tích hợp dần các module thật theo thứ tự tô-pô từ dưới lên (\textit{Bottom-Up}) qua bốn giai đoạn nối tiếp:
+\begin{enumerate}[nosep]
+  \item \textbf{Tích hợp tầng đóng gói bản tin (L4 -- \texttt{message}):} Ghép các module đã đạt kiểm thử đơn vị (\texttt{comm}, \texttt{compress}, \texttt{crypt}, \texttt{bundle}) trên cặp kết nối bộ nhớ trong \texttt{net.Pipe()}. Cách ghép này không cần mở cổng mạng nhưng vẫn chạy trọn chuỗi tuần tự hóa JSON, nén Deflate, mã hóa AES-GCM, đóng khung truyền và giải mã ở đầu bên kia.
+  \item \textbf{Tích hợp máy chủ chuyển tiếp (L5 -- \texttt{tcp}):} Khởi chạy thực thể Relay TCP thật trên địa chỉ vòng lặp \texttt{127.0.0.1} với cổng trống do hệ điều hành cấp, sau đó kết nối đồng thời nhiều client qua \texttt{ConnectToTCPServer} để kiểm chứng bắt tay mật khẩu, ghép cặp phòng, chuyển tiếp bản tin \texttt{message} và chính sách giới hạn phòng chờ (\texttt{WithMaxRoomsOpen}).
+  \item \textbf{Tích hợp lõi truyền tệp (L6 -- \texttt{croc}):} Khởi tạo cụm relay cục bộ nhiều cổng (một cổng điều khiển và các cổng truyền dữ liệu song song), rồi chạy đồng thời hai đối tượng \texttt{croc.Client} (bên gửi và bên nhận) sử dụng đủ 16 package bên dưới. Với các tình huống khó tái hiện ngẫu nhiên như từ chối resume hay nhận manifest độc hại, bài test gọi trực tiếp các hàm điều phối \texttt{updateIfRecipientHasFileInfo} và \texttt{processSenderInfo} trên thư mục tạm cô lập.
+  \item \textbf{Kiểm thử hệ thống đầu cuối (L7--L8 -- CLI \texttt{croc}):} Chạy trực tiếp tệp thực thi \texttt{croc} dưới dạng tiến trình con độc lập cho ba vai trò \texttt{relay}, \texttt{send} và nhận mặc định. Mỗi ca kiểm thử dùng thư mục cấu hình riêng (\texttt{CROC\_CONFIG\_DIR}), thư mục đích riêng (\texttt{--out}) và truyền mã qua biến môi trường \texttt{CROC\_SECRET} để tránh nhiễu chéo giữa các lần chạy.
+\end{enumerate}
+
+Từ mỗi User Story, các ca kiểm thử tích hợp và hệ thống được xây dựng theo quy trình bốn bước:
+\begin{itemize}[nosep]
+  \item \textbf{Phân rã tình huống chính và phụ:} Tách rõ luồng chính (người dùng đạt mục tiêu trong điều kiện chuẩn) và các luồng phụ hoặc ngoại lệ (từ chối ghi đè/resume, nhập sai tham số, sai mật khẩu, quá thời hạn chờ, gói tin vượt biên hay đường dẫn độc hại).
+  \item \textbf{Chọn đúng tầng quan sát hành vi:} Đặt ca kiểm thử tại tầng thấp nhất làm lộ rõ lỗi tương tác giữa các module (biên bản tin 16 KiB đặt ở L4; chính sách đẩy phòng đặt ở L5; cơ chế quét chunk resume và chặn traversal đặt ở L6; hành vi cờ dòng lệnh và toàn vẹn tệp đặt ở L7--L8).
+  \item \textbf{Thiết kế dữ liệu mồi có chủ đích:} Tạo dữ liệu kích hoạt đúng biên kỹ thuật bên trong hệ thống, chẳng hạn tệp 128 KiB + 37 B để cắt qua ranh giới chunk 32 KiB; tệp 256 KiB có nửa đầu khác byte \texttt{0} và nửa sau toàn \texttt{0} để \texttt{MissingChunksFile} phát hiện chính xác 4 chunk cuối bị thiếu; cây thư mục có tệp 0 byte và thư mục rỗng; hay bản tin điều khiển vượt 16 KiB.
+  \item \textbf{Xác định tiêu chí đối chiếu (Oracle):} Không chỉ kiểm tra hàm trả về không lỗi mà đối chiếu trực tiếp trạng thái thực tế gồm mã băm SHA-256, nội dung byte-by-byte, giá trị \texttt{CurrentFileChunkRanges = [32768, 131072, 4]}, mã thoát tiến trình khác 0 và thông báo chính sách bảo mật.
+\end{itemize}
+
+\subsection{US-1: Gửi và nhận một tệp tin đơn lẻ}
+\textbf{Bối cảnh sử dụng:} Là người dùng cần chuyển nhanh một tệp nhị phân giữa hai máy, tôi muốn nhập chung một mã trao đổi để hệ thống tự ghép phòng, mã hóa đầu cuối và tái tạo tệp nguyên vẹn ở máy nhận.
+\begin{itemize}[nosep]
+  \item \textbf{Tình huống chính:} Hai máy kết nối qua relay, xác thực bằng PAKE (đường cong P-384) rồi truyền tệp nhị phân có kích thước vượt ranh giới chunk.
+  \item \textbf{Tình huống phụ:} Kiểm chứng lớp đóng gói bản tin \texttt{message} (cả không mã hóa và có mã hóa AES-GCM) cùng lớp chuyển tiếp \texttt{tcp} Relay trước khi ghép lên tầng \texttt{croc} và CLI.
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{Bảng ca kiểm thử và kết quả chạy chi tiết cho US-1}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{L{1.95cm} L{1.6cm} L{1.45cm} L{3.2cm} Y c}
+\toprule
+\textbf{Mã TC} & \textbf{Mức / Tầng} & \textbf{Tiêu chí} & \textbf{Kịch bản \& Đầu vào} & \textbf{Expected Output (EO)} & \textbf{Kết quả} \\
+\midrule
+\texttt{TC-INT-MSG-01} & Tích hợp (L4) & Phụ & Gửi bản tin \texttt{TypePAKE} không mã hóa qua \texttt{comm} (\texttt{net.Pipe}) & Bên nhận giải nén, giải mã khớp nguyên bản từng trường & \textbf{Pass} \\
+\texttt{TC-INT-MSG-02} & Tích hợp (L4) & Phụ & Gửi \texttt{TypeFileInfo} mã hóa AES-GCM; thử giải mã bằng sai khóa và đúng khóa & Sai khóa báo lỗi xác thực; đúng khóa giải mã thành công & \textbf{Pass} \\
+\texttt{TC-INT-TCP-01} & Tích hợp (L5) & Phụ & Hai client kết nối cùng phòng tới relay thật với đúng mật khẩu & Ghép cặp thành công, bản tin mã hóa chuyển tiếp toàn vẹn & \textbf{Pass} \\
+\texttt{TC-INT-CR-01} & Tích hợp (L6) & Chính & Truyền tệp nhị phân 128 KiB + 37 B qua relay (PAKE P-384 + AES-GCM) & Tệp nhận khớp byte-by-byte với tệp nguồn & \textbf{Pass} \\
+\texttt{TC-SYS-01} & Hệ thống (CLI) & Chính & Chạy \texttt{croc relay}, \texttt{croc send} và \texttt{croc} nhận tệp $\sim 72$ KB qua \texttt{CROC\_SECRET} & Tiến trình thoát mã 0, mã băm SHA-256 tệp nhận trùng tệp gốc & \textbf{Pass} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/pipeline_us1.pdf}
+\caption{Pipeline tích hợp của US-1 từ đầu vào qua chuỗi hàm các tầng đến kết quả kỳ vọng.}
+\end{figure}
+
+\subsection{US-2: Truyền tiếp tệp tin bị gián đoạn (Resume)}
+\textbf{Bối cảnh sử dụng:} Khi kết nối mạng bị ngắt giữa chừng lúc đang tải một tệp lớn, người nhận không muốn tải lại từ byte đầu tiên. \texttt{croc} cấp phát trước tệp đích đủ kích thước rồi ghi song song từng chunk 32 KiB; khi chạy lại, hàm \texttt{utils.MissingChunksFile} quét các vùng còn chứa byte \texttt{0} để xác định chính xác khoảng chunk bị thiếu.
+\begin{itemize}[nosep]
+  \item \textbf{Tình huống chính (Chấp nhận Resume):} Tiếp tục tải phần còn thiếu của tệp 256 KiB đã có sẵn 50\% dữ liệu đầu.
+  \item \textbf{Tình huống phụ (Từ chối Resume):} Người nhận chọn \texttt{"n"} khi được hỏi xác nhận resume, hệ thống giữ nguyên tệp dở trên đĩa.
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{Bảng ca kiểm thử và kết quả chạy chi tiết cho US-2 (Resume)}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{L{1.95cm} L{1.6cm} L{1.45cm} L{3.2cm} Y c}
+\toprule
+\textbf{Mã TC} & \textbf{Mức / Tầng} & \textbf{Tiêu chí} & \textbf{Kịch bản \& Đầu vào} & \textbf{Expected Output (EO)} & \textbf{Kết quả} \\
+\midrule
+\texttt{TC-INT-CR-06} & Tích hợp (L6) & Chính & Tệp đích 256 KiB có 128 KiB đầu khác 0, 128 KiB sau bằng 0; bật \texttt{Overwrite=true} & Yêu cầu đúng 4 chunk cuối (\texttt{CurrentFileChunkRanges = [32768, 131072, 4]}), tệp hoàn chỉnh khớp từng byte & \textbf{Pass} \\
+\texttt{TC-INT-CR-07} & Tích hợp (L6) & Phụ & Tệp dở 128 KiB (50\%), tắt \texttt{Overwrite}, nhập \texttt{"n"} tại dấu nhắc Resume & Bỏ qua truyền tệp, dữ liệu tệp dở trên đĩa không bị thay đổi & \textbf{Pass} \\
+\texttt{TC-SYS-07} & Hệ thống (CLI) & Chính & Chạy CLI thực tế với tệp 256 KiB tải sẵn 50\%, bật \texttt{--overwrite --out} & Hoàn tất tải phần thiếu, SHA-256 tệp đích trùng tệp nguồn & \textbf{Pass} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/pipeline_us2.pdf}
+\caption{Pipeline tích hợp của US-2 (Resume): quét chunk thiếu và nhánh chấp nhận/từ chối.}
+\end{figure}
+
+\subsection{US-3: Gửi và nhận thư mục nhiều cấp}
+\textbf{Bối cảnh sử dụng:} Khi chia sẻ một thư mục dự án hoặc gói tài liệu, người dùng cần giữ nguyên cây thư mục con, kể cả những tệp rỗng (0 byte) hay thư mục con chưa chứa tệp nào, và có thể chỉ định nơi lưu bằng cờ \texttt{--out}.
+\begin{itemize}[nosep]
+  \item \textbf{Tình huống chính:} Truyền cây thư mục nhiều cấp qua relay, tái tạo đúng cấu trúc thư mục và nội dung tệp ở thư mục đích.
+  \item \textbf{Tình huống phụ:} Tách riêng danh sách thư mục rỗng trong \texttt{GetFilesInfo} và tạo lại đúng thư mục con rỗng cùng tệp 0 byte.
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{Bảng ca kiểm thử và kết quả chạy chi tiết cho US-3}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{L{1.95cm} L{1.6cm} L{1.45cm} L{3.2cm} Y c}
+\toprule
+\textbf{Mã TC} & \textbf{Mức / Tầng} & \textbf{Tiêu chí} & \textbf{Kịch bản \& Đầu vào} & \textbf{Expected Output (EO)} & \textbf{Kết quả} \\
+\midrule
+\texttt{TC-INT-CR-02} & Tích hợp (L6) & Chính + Phụ & Gửi thư mục chứa tệp 0 byte, tệp trong thư mục con và 1 thư mục con rỗng & Máy nhận tạo đủ tệp 0 B, tệp lồng cấp khớp nội dung và thư mục rỗng & \textbf{Pass} \\
+\texttt{TC-SYS-02} & Hệ thống (CLI) & Chính & Chạy \texttt{croc send} thư mục nhiều cấp và nhận bằng cờ \texttt{--out} & Toàn bộ cây thư mục và các tệp con xuất hiện đúng tại thư mục đích & \textbf{Pass} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/pipeline_us3.pdf}
+\caption{Pipeline tích hợp của US-3: duyệt cây thư mục, kiểm tra đường dẫn và tái tạo tại \texttt{--out}.}
+\end{figure}
+
+\subsection{US-4: Gửi văn bản nhanh và kiểm soát ghi đè tệp}
+\textbf{Bối cảnh sử dụng:} Nhiều lúc người dùng chỉ cần chuyển một chuỗi cấu hình ngắn mà không muốn tạo tệp tạm, hoặc cần nhận bản cập nhật mới đè lên một tệp cùng tên đã có sẵn ở thư mục đích.
+\begin{itemize}[nosep]
+  \item \textbf{Tình huống chính:} Gửi chuỗi văn bản bằng cờ \texttt{--text} và kiểm tra phiên bản bằng \texttt{--version}.
+  \item \textbf{Tình huống phụ:} Bật cờ \texttt{--overwrite} để ghi đè tệp cũ đang tồn tại ở máy nhận.
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{Bảng ca kiểm thử và kết quả chạy chi tiết cho US-4}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{L{1.95cm} L{1.6cm} L{1.45cm} L{3.2cm} Y c}
+\toprule
+\textbf{Mã TC} & \textbf{Mức / Tầng} & \textbf{Tiêu chí} & \textbf{Kịch bản \& Đầu vào} & \textbf{Expected Output (EO)} & \textbf{Kết quả} \\
+\midrule
+\texttt{TC-SYS-03} & Hệ thống (CLI) & Chính & Chạy \texttt{send --text "Hello from croc SQA system test!"} & Đầu ra \texttt{stdout} bên nhận chứa chính xác chuỗi văn bản đã gửi & \textbf{Pass} \\
+\texttt{TC-SYS-04} & Hệ thống (CLI) & Phụ & Đặt sẵn tệp \texttt{old-version-v1}, chạy nhận với cờ \texttt{--overwrite} & Tệp đích được thay thế trọn vẹn bằng nội dung \texttt{new-version-v2} & \textbf{Pass} \\
+\texttt{TC-SYS-06} & Hệ thống (CLI) & Phụ & Thực thi lệnh \texttt{croc --version} & Thoát mã 0, in đúng chuỗi phiên bản \texttt{croc version ...} & \textbf{Pass} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/pipeline_us4.pdf}
+\caption{Pipeline tích hợp của US-4: truyền văn bản trực tiếp (\texttt{--text}) và kiểm soát ghi đè (\texttt{--overwrite}).}
+\end{figure}
+
+\subsection{US-5: Xử lý ngoại lệ và bảo mật phiên truyền}
+\textbf{Bối cảnh sử dụng:} Trong môi trường thực tế, người dùng có thể gõ nhầm tham số, bên kia ngắt kết nối đột ngột, hoặc đối tượng xấu gửi bản tin giả mạo để vượt giới hạn bộ nhớ hay ghi đè tệp ngoài thư mục đích. Hệ thống phải thất bại an toàn và giải phóng tài nguyên kịp thời.
+
+\begin{table}[ht]
+\centering
+\caption{Bảng ca kiểm thử và kết quả chạy chi tiết cho US-5 (Ngoại lệ \& Bảo mật)}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{L{1.95cm} L{1.6cm} L{1.45cm} L{3.2cm} Y c}
+\toprule
+\textbf{Mã TC} & \textbf{Mức / Tầng} & \textbf{Tiêu chí} & \textbf{Kịch bản \& Đầu vào} & \textbf{Expected Output (EO)} & \textbf{Kết quả} \\
+\midrule
+\texttt{TC-INT-MSG-03} & Tích hợp (L4) & Phụ (Ngoại lệ) & Bản tin vượt \texttt{maxJSONSize}, gói \texttt{bundle} $>16$ KiB, JSON hỏng, khóa AES sai & Chặn ở cả \texttt{Encode} và \texttt{Decode} bằng \texttt{ErrMessageTooLarge} / \texttt{ErrDecompressedSizeExceeded} & \textbf{Pass} \\
+\texttt{TC-INT-TCP-02} & Tích hợp (L5) & Phụ (Ngoại lệ) & Kết nối vào relay thật bằng mật khẩu sai & Relay từ chối bắt tay và đóng kết nối ngay & \textbf{Pass} \\
+\texttt{TC-INT-TCP-03} & Tích hợp (L5) & Phụ (Ngoại lệ) & Cấu hình \texttt{WithMaxRoomsOpen} tại $0, -1, 1$; mở phòng thứ 2 khi giới hạn bằng 1 & Từ chối giá trị $\le 0$; khi $=1$, đẩy phòng cũ nhất (\textit{LRU eviction}), tổng phòng $=1$ & \textbf{Pass} \\
+\texttt{TC-INT-CR-03} & Tích hợp (L6) & Phụ (Ngoại lệ) & Khởi tạo \texttt{croc.New} với \texttt{SharedSecret = "12345"} ($<6$ ký tự) & Trả lỗi từ chối khởi tạo phiên truyền & \textbf{Pass} \\
+\texttt{TC-INT-CR-04} & Tích hợp (L6) & Phụ (Ngoại lệ) & Bên nhận chờ bên gửi với \texttt{context.WithTimeout(250ms)} & Hết 250 ms tự hủy kết nối và thoát sạch không treo & \textbf{Pass} \\
+\texttt{TC-INT-CR-05} & Tích hợp (L6) & Phụ (Ngoại lệ) & Giả lập manifest độc hại chứa đường dẫn \texttt{../../outside/pwned.txt} & \texttt{processSenderInfo} kết hợp \texttt{receivefs} từ chối trước khi ghi đĩa & \textbf{Pass} \\
+\texttt{TC-SYS-05} & Hệ thống (CLI) & Phụ (Ngoại lệ) & Gửi tệp không tồn tại; \texttt{CROC\_SECRET="12345"}; truyền mã qua \texttt{argv} UNIX; sai mật khẩu relay & Trả mã thoát khác 0 cho 3 lỗi cấu hình/mật khẩu; chặn mã trên \texttt{argv} và hướng dẫn dùng \texttt{CROC\_SECRET} & \textbf{Pass} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/pipeline_us5.pdf}
+\caption{Pipeline tích hợp của US-5: các chốt chặn ngoại lệ và bảo mật xuyên suốt từ L0 đến CLI.}
+\end{figure}
+
+\subsection{Tổng hợp kết quả thực nghiệm toàn bộ hệ thống}
+Toàn bộ bộ kiểm thử tự động (chạy trên macOS arm64, Go 1.27.4) hoàn thành \textbf{94/94 ca kiểm thử đạt (100\%)} trong \textbf{8.21 giây}, bao gồm cả khởi chạy máy chủ relay TCP thật và tiến trình dòng lệnh \texttt{croc}.
+
+\begin{table}[ht]
+\centering
+\caption{Tổng hợp kết quả chạy thực nghiệm theo từng tầng kiểm thử}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llccrcc}
+\toprule
+\textbf{Mức kiểm thử} & \textbf{Package / Thành phần} & \textbf{Số TC} & \textbf{Đạt} & \textbf{Thời gian} & \textbf{C1 (Stmt)} & \textbf{C2 (Block)} \\
+\midrule
+Unit (L0) & \texttt{codephrase} & 16 & 16 & 0.65 s & 95.0\% (132/139) & 93.3\% (97/104) \\
+Unit (L0) & \texttt{crypt}      & 7  & 7  & 0.54 s & 93.8\% (60/64)   & 91.1\% (41/45) \\
+Unit (L0) & \texttt{pakekey}    & 12 & 12 & 0.46 s & 96.2\% (50/52)   & 93.5\% (29/31) \\
+Unit (L0) & \texttt{receivefs} (đường dẫn) & 33 & 33 & 0.45 s & 99.1\% (114/115) & 99.0\% (94/95) \\
+Unit (L1) & \texttt{compress}   & 6  & 6  & 0.47 s & 88.9\% (48/54)   & 86.8\% (33/38) \\
+Integration (L4) & \texttt{message} & 3  & 3  & 0.56 s & 97.8\% (44/45)   & 97.1\% (34/35) \\
+Integration (L5) & \texttt{tcp}     & 3  & 3  & 0.54 s & 50.6\% (427/843) & 43.2\% (218/504) \\
+Integration (L6) & \texttt{croc}    & 7  & 7  & 1.37 s & 39.5\% (1831/4629) & 36.3\% (1096/3023) \\
+System E2E (L7--L8) & Tiến trình CLI \texttt{croc} & 7 & 7 & 3.17 s & \textit{Hộp đen E2E} & \textit{Hộp đen E2E} \\
+\midrule
+\textbf{Tổng cộng} & \textbf{9 nhóm kiểm thử} & \textbf{94} & \textbf{94} & \textbf{8.21 s} & \multicolumn{2}{c}{\textbf{Tỷ lệ đạt: 100\% (94/94 PASS)}} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Khi chạy thử thực tế, một vài hành vi của hệ thống khác với kỳ vọng ban đầu nếu chỉ đọc mô tả tổng quan. Trên hệ điều hành UNIX, \texttt{croc v11} từ chối nhận mã qua cờ \texttt{--code} hoặc đối số dòng lệnh trừ khi bật chế độ \texttt{--classic}; do đó ca kiểm thử hệ thống phải truyền mã qua biến môi trường \texttt{CROC\_SECRET}, còn trường hợp truyền thẳng trên dòng lệnh được chuyển thành ca kiểm tra chính sách bảo mật. Ở tầng \texttt{tcp}, tùy chọn \texttt{WithMaxRoomsOpen} khi chạm ngưỡng không chặn kết nối đến sau mà gửi keepalive rồi chủ động đóng phòng chờ lâu nhất. Đối với luồng Resume, việc phát hiện vùng thiếu dựa trên quét khối byte \texttt{0} đòi hỏi dữ liệu mẫu ở nửa đầu tệp phải chứa byte khác không; kết quả \texttt{CurrentFileChunkRanges = [32768, 131072, 4]} sau khi chạy cho thấy máy nhận yêu cầu đúng 4 chunk cuối mà không kéo lại nửa đầu đã có. Kiểm tra độ phủ ở mức khối cơ bản còn chỉ ra nhánh kiểm tra tiền tố \texttt{"//"} trong \texttt{hasWindowsVolume} của package \texttt{receivefs} không bao giờ chạy tới vì đã bị điều kiện lọc dấu \texttt{"/"} phía trên chặn trước.
+
+% ============================================================================
+\section{Kết luận}
+% ============================================================================
+
+Bài tập lớn đã hoàn thiện quy trình kiểm thử chức năng tự động cho dự án \texttt{croc v11} xuyên suốt từ mức đơn vị đến mức hệ thống. Dựa trên đồ thị phụ thuộc 37 package trích xuất từ \texttt{go list}, chiến lược tích hợp \textit{Bottom-Up} giúp kiểm soát chặt chẽ chất lượng từ các module lá (\texttt{codephrase}, \texttt{crypt}, \texttt{pakekey}, \texttt{receivefs}, \texttt{compress}) lên tầng đóng gói bản tin, relay TCP, lõi truyền tệp và chương trình dòng lệnh.
+
+Ở mức đơn vị, việc tách bạch ECT cho đầu vào chuỗi/mảng byte/cấu trúc và BVA cho các tham số số học đã phủ toàn bộ \textbf{100\% nhánh khả thi} trên 5 hàm lõi mục tiêu (trong đó \texttt{codephrase.Parse}, \texttt{crypt.DecryptAEAD} và \texttt{receivefs.Normalize} đạt 100\% tuyệt đối trên mọi khối CFG). Ở mức tích hợp và hệ thống, toàn bộ \textbf{5 User Story} trọng tâm (gửi/nhận tệp đơn lẻ, truyền tiếp Resume, thư mục nhiều cấp, văn bản/ghi đè, ngoại lệ và bảo mật) đều được tự động hóa đầy đủ và đạt tỷ lệ \textbf{94/94 ca kiểm thử thành công (100\%)} trong thời gian thực thi 8.21 giây.
+
+\end{document}

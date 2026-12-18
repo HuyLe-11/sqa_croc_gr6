@@ -1,0 +1,44 @@
+\relax 
+\providecommand \babel@aux [2]{\global \let \babel@toc \@gobbletwo }
+\@nameuse{bbl@beforestart}
+\catcode `"\active 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\babel@aux{vietnamese}{}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Giới thiệu \texttt  {croc} và kiến trúc các module, package}{2}{section.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.1}Tổng quan về dự án}{2}{subsection.1.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.2}Các module, package chính và quan hệ phụ thuộc}{2}{subsection.1.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}Kiểm thử hộp đen các hàm entrypoint (ECT và BVA)}{2}{section.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Phân tầng phụ thuộc các package chính trong luồng truyền tệp của \texttt  {croc}}}{3}{table.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.1}Package \texttt  {codephrase}: \texttt  {Parse} (ECT) và \texttt  {GenerateForRelay}, \texttt  {RelayIndex} (BVA)}{3}{subsection.2.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Phân hoạch tương đương (ECT) cho \texttt  {codephrase.Parse(secret string)}:}{3}{section*.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Phân tích giá trị biên (BVA) trên tham số số của \texttt  {GenerateForRelay} và \texttt  {RelayIndex}:}{3}{section*.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Đồ thị phụ thuộc các package cốt lõi của \texttt  {croc} được kiểm chứng và vẽ tự động bằng Python từ kết quả phân tích \texttt  {go list}.}}{4}{figure.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.2}Hàm \texttt  {crypt.DecryptAEAD} và nhóm hàm mật mã (ECT)}{4}{subsection.2.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.3}Hàm \texttt  {pakekey.Derive} và \texttt  {pakekey.Confirm} (ECT)}{4}{subsection.2.3}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces Ca kiểm thử ECT cho \texttt  {codephrase.Parse(secret string)}}}{5}{table.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces Ca kiểm thử BVA trên tham số số \texttt  {relayCount} và \texttt  {relayIndex}}}{5}{table.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.4}Hàm \texttt  {receivefs.Normalize} và nhóm kiểm tra manifest/symlink (ECT)}{5}{subsection.2.4}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces Ca kiểm thử ECT cho \texttt  {crypt.DecryptAEAD} và nhóm hàm dẫn xuất/mã hóa}}{6}{table.4}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces Ca kiểm thử ECT cho \texttt  {pakekey.Derive}, \texttt  {Identities} và \texttt  {Confirm}}}{6}{table.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.5}Hàm \texttt  {compress.DecompressTo} và \texttt  {compress.CompressWithOption} (BVA trên tham số số + ECT)}{6}{subsection.2.5}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {6}{\ignorespaces Ca kiểm thử ECT cho \texttt  {receivefs.Normalize}, \texttt  {NormalizeSymlinkTarget} và \texttt  {ValidateEntries}}}{7}{table.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3}Kiểm thử hộp trắng theo CFG và độ phủ nhánh (Branch Coverage)}{7}{section.3}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {7}{\ignorespaces Ca kiểm thử BVA (tham số số) và ECT (luồng byte) cho package \texttt  {compress}}}{8}{table.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.1}Đồ thị luồng điều khiển (CFG) của hai hàm tiêu biểu}{8}{subsection.3.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{CFG của \texttt  {codephrase.Parse}:}{8}{section*.4}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Đồ thị luồng điều khiển (CFG) của \texttt  {codephrase.Parse}: phủ đủ 8/8 nhánh quyết định (C2 = 100\%).}}{8}{figure.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{CFG của \texttt  {receivefs.Normalize}:}{8}{section*.5}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Đồ thị luồng điều khiển (CFG) của \texttt  {receivefs.Normalize}: phủ đủ 23/23 khối cơ bản (C2 = 100\%).}}{9}{figure.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}Báo cáo độ phủ nhánh (Branch Coverage) thực nghiệm}{9}{subsection.3.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {8}{\ignorespaces Kết quả đo Branch Coverage (C2) và Statement Coverage (C1) cho 5 hàm mục tiêu}}{9}{table.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4}Năm User Story chính, Kiểm thử tích hợp và Kiểm thử hệ thống}{10}{section.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}US-1: Gửi và nhận một tệp tin đơn lẻ}{10}{subsection.4.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}US-2: Truyền tiếp tệp tin bị gián đoạn (Resume)}{10}{subsection.4.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.3}US-3: Gửi và nhận thư mục nhiều cấp}{10}{subsection.4.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.4}US-4: Gửi văn bản nhanh và kiểm soát ghi đè tệp}{10}{subsection.4.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.5}US-5: Xử lý ngoại lệ và bảo mật phiên truyền}{11}{subsection.4.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.6}Tổng hợp kết quả thực nghiệm toàn bộ hệ thống}{11}{subsection.4.6}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {9}{\ignorespaces Tổng hợp kết quả chạy thực nghiệm theo từng tầng kiểm thử}}{11}{table.9}\protected@file@percent }
+\gdef \@abspage@last{12}

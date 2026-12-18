@@ -1,0 +1,32 @@
+\frametitle{Phát hiện thực tế, Tái lập \& Kết luận}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.53\textwidth}
+    \begin{alertblock}{3 phát hiện đáng chú ý qua quá trình kiểm thử}
+      \footnotesize
+      \begin{enumerate}
+        \item \textbf{Chính sách bảo mật UNIX (\texttt{CROC\_SECRET}):} \texttt{croc v11} chặn truyền mã trên \texttt{argv} để tránh lộ qua \texttt{ps}; chuẩn hóa thành \texttt{TC-SYS-05}.
+        \item \textbf{Chống DoS tại Relay (\texttt{WithMaxRoomsOpen}):} Vượt ngưỡng phòng chờ sẽ \textit{LRU eviction} ngắt phòng cũ nhất thay vì từ chối kết nối mới.
+        \item \textbf{Nhánh phòng thủ dư thừa (\texttt{path.go:178}):} Nhánh \texttt{"//"} trong \texttt{hasWindowsVolume} bị che khuất bởi kiểm tra \texttt{"/"} ở hàm gọi.
+      \end{enumerate}
+    \end{alertblock}
+  \end{column}
+  \begin{column}{0.44\textwidth}
+    \begin{exampleblock}{Tái lập kết quả chỉ với 2 lệnh}
+\begin{lstlisting}[language=bash]
+# 1. Phan tich phu thuoc module
+python3 scripts/sqa_depgraph.py
+
+# 2. Chay 91 test SQA & do C1/C2
+python3 scripts/sqa_run_experiments.py
+\end{lstlisting}
+    \end{exampleblock}
+    \vspace{0.15cm}
+    \begin{block}{Tổng kết}
+      \footnotesize
+      \begin{itemize}
+        \item Đạt đủ 3 cấp độ: Unit (EP/BVA + C2), Integration (Bottom-Up), System (E2E CLI).
+        \item \textbf{91/91 PASS (100\%)}, \textbf{Feasible C2 $\approx$ 100\%} trên 6 tệp cốt lõi.
+      \end{itemize}
+    \end{block}
+  \end{column}
+\end{columns}

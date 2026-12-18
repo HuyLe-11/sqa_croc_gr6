@@ -1,0 +1,126 @@
+% Chỉ chứa mã LaTeX các bảng kiểm thử hộp đen (ECT & BVA) kèm cột Kết quả (Pass/Fail)
+% Yêu cầu trong preamble của tài liệu chính:
+%   \usepackage{booktabs, tabularx, array}
+%   \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+%   \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\begin{table}[ht]
+\centering
+\caption{Ca kiểm thử ECT cho \texttt{codephrase.Parse(secret string)}}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{L{1.5cm} L{2.6cm} L{3.3cm} Y c}
+\toprule
+\textbf{Mã TC} & \textbf{Tiêu chí \& Lớp ECT} & \textbf{Đầu vào (\texttt{secret})} & \textbf{Expected Output (EO)} & \textbf{Kết quả} \\
+\midrule
+\texttt{TC-CP-01} & TC1: Không hợp lệ (rỗng) & \texttt{""} & Trả lỗi \texttt{ErrCodeTooShort} & \textbf{Pass} \\
+\texttt{TC-CP-02} & TC1: Không hợp lệ ($<6$ byte) & \texttt{"12345"} & Trả lỗi \texttt{ErrCodeTooShort} & \textbf{Pass} \\
+\texttt{TC-CP-03} & TC1 hợp lệ + TC2(d): Legacy 6 byte & \texttt{"1234-a"} & \texttt{FormatLegacy}, phòng = SHA256(\texttt{"1234croc"}), pass = \texttt{"a"} & \textbf{Pass} \\
+\texttt{TC-CP-04} & TC2(a): 3 từ EFF có gạch nối & \texttt{"yo-yo-acid-acorn"} & \texttt{FormatThreeWord}, phòng = SHA256(\texttt{"yo-yocroc"}), pass = \texttt{"acid-acorn"} & \textbf{Pass} \\
+\texttt{TC-CP-05} & TC2(b): 3 từ ASCII thường & \texttt{"alpha-bravo-charlie"} & \texttt{FormatThreeWord}, phòng = SHA256(\texttt{"alphacroc"}), pass = \texttt{"bravo-charlie"} & \textbf{Pass} \\
+\texttt{TC-CP-06} & TC2(c): 4 từ ASCII thường & \texttt{"alpha-bravo-\allowbreak charlie-delta"} & \texttt{FormatFourWord}, phòng = SHA256(\texttt{"alpha-bravocroc"}), pass = \texttt{"charlie-delta"} & \textbf{Pass} \\
+\texttt{TC-CP-07} & TC2(d): Hỗn hợp hoa/số & \texttt{"9009-Secret-Code"} & \texttt{FormatLegacy}, phòng = SHA256(\texttt{"9009croc"}), pass = \texttt{"Secret-Code"} & \textbf{Pass} \\
+\texttt{TC-CP-08} & TC2(d): 5 từ chữ thường & \texttt{"one-two-three-\allowbreak four-five"} & \texttt{FormatLegacy}, phòng = SHA256(\texttt{"one-croc"}), pass = \texttt{"wo-three-four-five"} & \textbf{Pass} \\
+\texttt{TC-CP-09} & TC2(d): Phân đoạn rỗng & \texttt{"abc--def"} & \texttt{FormatLegacy}, phòng = SHA256(\texttt{"abc-croc"}), pass = \texttt{"def"} & \textbf{Pass} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Ca kiểm thử BVA trên tham số số \texttt{relayCount} và \texttt{relayIndex}}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{L{1.6cm} L{3.3cm} L{3.1cm} Y c}
+\toprule
+\textbf{Mã TC} & \textbf{Tên hàm (inputs)} & \textbf{Đầu vào biên số học} & \textbf{Expected Output (EO)} & \textbf{Kết quả} \\
+\midrule
+\texttt{TC-CP-10} & \texttt{RelayIndex(code, relayCount)} & \texttt{relayCount} $\in \{0\text{ (min}-1\text{)}, -1\}$ & Trả lỗi \texttt{ErrInvalidRelayCount} & \textbf{Pass} \\
+\texttt{TC-CP-11} & \texttt{RelayIndex(code, relayCount)} & \texttt{relayCount} $\in \{1\text{ (min)}, 5\text{ (nom)}\}$ & Trả \texttt{0} khi $\text{count}=1$; trả kết quả xác định trong $[0, 4]$ khi $\text{count}=5$ & \textbf{Pass} \\
+\texttt{TC-CP-12a} & \texttt{GenerateForRelay(\allowbreak relayIndex, relayCount)} & \texttt{(0, 0)} [\texttt{count}=$\text{min}-1$]; \texttt{(0, 1)} [\texttt{count}=$\text{min}$] & \texttt{(0,0)} trả \texttt{ErrInvalidRelayCount}; \texttt{(0,1)} sinh mã hợp lệ & \textbf{Pass} \\
+\texttt{TC-CP-12b} & \texttt{GenerateForRelay(\allowbreak relayIndex, relayCount)} & \texttt{(-1, 4)} [$\text{min}-1$]; \texttt{(4, 4)} [$\text{max}+1$] & Trả lỗi \texttt{ErrInvalidRelayIndex} & \textbf{Pass} \\
+\texttt{TC-CP-12c} & \texttt{GenerateForRelay(\allowbreak relayIndex, relayCount)} & \texttt{(i, 4)}, $i \in \{0,1,2,3\}$ [$\text{min}, \text{min}+1, \text{max}-1, \text{max}$] & Sinh mã sao cho \texttt{RelayIndex(code, 4) == i} & \textbf{Pass} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Ca kiểm thử ECT cho \texttt{crypt.DecryptAEAD} và nhóm hàm dẫn xuất/mã hóa}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{L{1.6cm} L{3.1cm} L{3.1cm} Y c}
+\toprule
+\textbf{Mã TC} & \textbf{Tiêu chí \& Lớp ECT} & \textbf{Đầu vào đại diện} & \textbf{Expected Output (EO)} & \textbf{Kết quả} \\
+\midrule
+\texttt{TC-CR-01} & TC1: Passphrase không hợp lệ (rỗng) & \texttt{New(nil, nil)}, \texttt{New([], salt)} & Trả lỗi từ chối passphrase rỗng & \textbf{Pass} \\
+\texttt{TC-CR-02} & TC1: Passphrase hợp lệ, salt \texttt{nil} vs cố định & \texttt{New("a", nil)}, \texttt{New("a", salt1)} & Sinh khóa 32 byte, khớp tuyệt đối khi tái sử dụng cùng salt & \textbf{Pass} \\
+\texttt{TC-CR-04} & TC1: Độ dài khóa AES ngoài vs trong $\{16,24,32\}$ & Khóa 0, 15, 17, 31, 33 byte vs 16, 24, 32 byte & Từ chối mọi khóa ngoài tập chuẩn; mã hóa/giải mã đúng với AES-128/192/256 & \textbf{Pass} \\
+\texttt{TC-CR-05a} & TC2: Bản mã thiếu cấu trúc \texttt{Nonce+Tag} & Mảng 27 byte vào \texttt{DecryptAEAD} & Trả lỗi \texttt{"incorrect passphrase"}, tránh panic cắt mảng & \textbf{Pass} \\
+\texttt{TC-CR-05b} & TC2: Bản mã đủ cấu trúc (payload rỗng) & \texttt{EncryptAEAD([])} (28 byte) & Giải mã thành công, trả về lát cắt rỗng độ dài 0 & \textbf{Pass} \\
+\texttt{TC-CR-05c} & TC3: Bản mã bị sửa đổi hoặc sai khóa & Lật bit cuối bằng \texttt{0xFF}; dùng khóa khác & Trả lỗi xác thực AEAD, không trả dữ liệu giải mã & \textbf{Pass} \\
+\texttt{TC-CR-06..07} & TC2 \& TC3 trên ChaCha20-Poly1305 & Mảng 23 byte, 24 byte, bản mã thật và sửa tag & 23 byte báo ngắn hơn nonce; 24 byte và bản mã sửa tag lỗi xác thực; bản mã đúng giải mã khớp & \textbf{Pass} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Ca kiểm thử ECT cho \texttt{pakekey.Derive}, \texttt{Identities} và \texttt{Confirm}}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{L{1.8cm} L{3.2cm} L{2.9cm} Y c}
+\toprule
+\textbf{Mã TC} & \textbf{Tiêu chí \& Lớp ECT} & \textbf{Đầu vào đại diện} & \textbf{Expected Output (EO)} & \textbf{Kết quả} \\
+\midrule
+\texttt{TC-PK-01..02} & TC2: Danh mục \texttt{Purpose} hợp lệ vs không hợp lệ & 3 hằng số chuẩn vs \texttt{"unknown-purpose"}, \texttt{room=""} & Sinh định danh \texttt{idA $\neq$ idB} khi hợp lệ; trả lỗi khi sai mục đích hoặc thiếu phòng & \textbf{Pass} \\
+\texttt{TC-PK-04..07} & TC1: Thiếu từng trường bắt buộc & \texttt{sharedKey=nil}, \texttt{Curve=""}, \texttt{Initiator=nil}, \texttt{Responder=nil} & Trả lỗi yêu cầu trường bị thiếu tương ứng & \textbf{Pass} \\
+\texttt{TC-PK-08..09} & TC3: \texttt{Salt} sai độ dài chuẩn 32 byte & Mảng 31 byte và 33 byte & Trả lỗi yêu cầu \texttt{Salt} đúng 32 byte & \textbf{Pass} \\
+\texttt{TC-PK-10} & TC2: \texttt{Purpose} sai trong \texttt{Derive} & \texttt{Purpose = "invalid"} & Trả lỗi mục đích không được hỗ trợ & \textbf{Pass} \\
+\texttt{TC-PK-11} & TC1+TC2+TC3: Lớp hợp lệ toàn phần & Ngữ cảnh đầy đủ, \texttt{Salt} 32 byte & Trả 5 trường đều dài 32 byte; \texttt{ConfirmationA $\neq$ ConfirmationB} & \textbf{Pass} \\
+\texttt{TC-PK-12} & TC4: Ba lớp đối chiếu của \texttt{Confirm} & 31 byte giống nhau; 32 byte lệch; 32 byte khớp & Chỉ trả \texttt{true} khi khớp đủ 32 byte; hai lớp còn lại trả \texttt{false} & \textbf{Pass} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Ca kiểm thử ECT cho \texttt{receivefs.Normalize}, \texttt{NormalizeSymlinkTarget} và \texttt{ValidateEntries}}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{L{1.9cm} L{3.1cm} L{3.3cm} Y c}
+\toprule
+\textbf{Mã TC} & \textbf{Tiêu chí \& Lớp ECT} & \textbf{Đầu vào đại diện} & \textbf{Expected Output (EO)} & \textbf{Kết quả} \\
+\midrule
+\texttt{TC-RF-01..02} & TC3: Tương đối hợp lệ có \texttt{\textbackslash}, \texttt{.} & \texttt{dir\textbackslash.\textbackslash sub\textbackslash\textbackslash file.txt}, \texttt{false} & Chuẩn hóa thành \texttt{"dir/sub/file.txt"} & \textbf{Pass} \\
+\texttt{TC-RF-03..05} & TC2: Gốc với \texttt{allowRoot=true} & \texttt{""}, \texttt{"."}, \texttt{"./."}, \texttt{true} & Trả về \texttt{"."} không lỗi & \textbf{Pass} \\
+\texttt{TC-RF-11..12} & TC2: Gốc với \texttt{allowRoot=false} & \texttt{""}, \texttt{"./."}, \texttt{false} & Trả lỗi \texttt{ErrUnsafePath} & \textbf{Pass} \\
+\texttt{TC-RF-06..07} & TC1 \& TC5: Unicode NFD; \texttt{.git} hợp lệ & \texttt{"cafe\textbackslash u0301.txt"}, \texttt{".git/config"} & Chuyển sang NFC \texttt{"café.txt"}; cho phép \texttt{".git/config"} & \textbf{Pass} \\
+\texttt{TC-RF-10,17} & TC1: UTF-8 sai; ký tự điều khiển & \texttt{"bad\textbackslash xffname"}, \texttt{"file\textbackslash x00name.txt"} & Trả lỗi \texttt{ErrUnsafePath} & \textbf{Pass} \\
+\texttt{TC-RF-13..16} & TC3: Tuyệt đối POSIX/Win/UNC, \texttt{..} & \texttt{"/etc/passwd"}, \texttt{"C:/win.ini"}, \texttt{"a/../../x"} & Trả lỗi \texttt{ErrUnsafePath} & \textbf{Pass} \\
+\texttt{TC-RF-18..25} & TC4: ADS, ký tự cuối, thiết bị Windows vs \texttt{COM0} & \texttt{"a:b"}, \texttt{"file."}, \texttt{"CON.txt"}, \texttt{"COM1"}, \texttt{"COM\textsuperscript{1}"}, \texttt{"COM0"} & Chặn các tên vi phạm Windows; chấp nhận \texttt{"COM0"} & \textbf{Pass} \\
+\texttt{TC-RF-08..09, 26..28} & TC5: Thư mục nhạy cảm \& bí danh 8.3 & \texttt{".ssh/k"}, \texttt{".GNUPG/x"}, \texttt{"SSH\textasciitilde1/k"} vs \texttt{"ssh\textasciitilde"}, \texttt{"ssh\textasciitilde abc"} & Chặn 3 đường dẫn nhạy cảm (\texttt{ErrSensitivePath}); cho phép 2 chuỗi không phải bí danh & \textbf{Pass} \\
+\texttt{TC-RF-29..30} & Symlink: trong gốc vs thoát gốc, tuyệt đối, quá 64 KiB & \texttt{"../../t"} vs \texttt{"../../../e"} ở depth 2; \texttt{"/etc/hosts"} & Chấp nhận symlink nằm trong thư mục nhận; trả \texttt{ErrUnsafePath} / \texttt{ErrAbsoluteSymlinkTarget} khi vi phạm & \textbf{Pass} \\
+\texttt{TC-RF-31..33} & TC5 (\texttt{ValidateEntries}): Không xung đột vs va chạm & \texttt{Report.txt}/\texttt{report.txt}; NFC/NFD; \texttt{node} \& \texttt{node/child} & Chấp nhận manifest sạch; trả \texttt{ErrPathCollision} với mọi va chạm & \textbf{Pass} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Ca kiểm thử BVA (tham số số) và ECT (luồng byte) cho package \texttt{compress}}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{L{1.6cm} L{1.15cm} L{3.5cm} L{2.9cm} Y c}
+\toprule
+\textbf{Mã TC} & \textbf{Kỹ thuật} & \textbf{Biên số học / Lớp ECT} & \textbf{Đầu vào} & \textbf{Expected Output (EO)} & \textbf{Kết quả} \\
+\midrule
+\texttt{TC-CM-01} & BVA & \texttt{maxOutputSize} $= -1$ ($\text{min}-1$) & Luồng nén hợp lệ, limit $-1$ & Trả lỗi yêu cầu giới hạn không âm & \textbf{Pass} \\
+\texttt{TC-CM-02} & BVA & \texttt{maxOutputSize} $= 0$ ($\text{min}$) & Nén rỗng vs nén 1 byte, limit $0$ & Rỗng trả 0 byte; 1 byte trả \texttt{ErrDecompressedSizeExceeded} & \textbf{Pass} \\
+\texttt{TC-CM-03} & BVA & \texttt{maxOutputSize} quanh $n=1152$: $1151, 1152, 1153$ & Dữ liệu 1152 byte đã nén & $1151$ trả \texttt{ErrDecompressedSizeExceeded}; $1152$ và $1153$ giải nén khớp 1152 byte & \textbf{Pass} \\
+\texttt{TC-CM-05a} & BVA & \texttt{level} hợp lệ trong $[-2, 9]$ & $\text{level} \in \{-2, -1, 0, 5, 8, 9\}$ & Nén và giải nén khôi phục đúng nguyên bản & \textbf{Pass} \\
+\texttt{TC-CM-05b} & BVA & \texttt{level} ngoài miền: $-3$ ($\text{min}-1$), $10$ ($\text{max}+1$) & $\text{level} \in \{-3, 10\}$ & Báo lỗi mức nén trong log và trả bộ đệm rỗng & \textbf{Pass} \\
+\texttt{TC-CM-06} & ECT & Luồng Deflate không hợp lệ (hỏng) & Mảng \texttt{0xff, 0xff, 0xff, 0xff, 0xff} & Trả lỗi giải nén tại cả limit $1024$ và limit $0$ & \textbf{Pass} \\
+\bottomrule
+\end{tabularx}
+\end{table}
