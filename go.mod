@@ -5,7 +5,7 @@ go 1.27.4
 require (
 	github.com/cespare/xxhash/v2 v2.3.0
 	github.com/coder/websocket v1.8.15
-	github.com/creack/pty v1.1.24
+	github.com/creack/pty v1.1.25-0.20260601142114-9246436fffe8
 	github.com/denisbrodbeck/machineid v1.0.1
 	github.com/fxamacker/cbor/v2 v2.10.0
 	github.com/google/go-cmp v0.7.0
@@ -32,7 +32,7 @@ require (
 	golang.org/x/text v0.44.0
 	golang.org/x/time v0.16.0
 	gvisor.dev/gvisor v0.0.0-20261204211046-3ace1091dd8c // Go-compatible branch: go get gvisor.dev/gvisor@go.
-	tailscale.com v1.106.4
+	tailscale.com v1.106.6
 )
 
 require (
